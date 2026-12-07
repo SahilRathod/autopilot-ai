@@ -3,6 +3,7 @@
 No automatic public publishing. Ambiguous session expiry requires human review.
 """
 import argparse
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import re
@@ -27,6 +28,7 @@ def initialize():
     yt.initialize()
     assembly.initialize()
     with core.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute("""CREATE TABLE IF NOT EXISTS youtube_uploads (
             job_id INTEGER PRIMARY KEY REFERENCES production_jobs(id),
             workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
@@ -41,12 +43,14 @@ def initialize():
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )""")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_youtube_uploads_state ON youtube_uploads(state,created_at)")
+        if "upload_at" not in {r["name"] for r in db.execute("PRAGMA table_info(youtube_uploads)")}:
+            db.execute("ALTER TABLE youtube_uploads ADD COLUMN upload_at TEXT")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_youtube_uploads_due ON youtube_uploads(state,upload_at,job_id)")
 
 
 def _public(row):
     return {k: row[k] for k in ("job_id","workspace_id","channel_id","remote_channel_id",
-        "state","title","file_bytes","bytes_uploaded","video_id","error","attempts","created_at","updated_at")}
+        "state","title","file_bytes","bytes_uploaded","video_id","error","attempts","created_at","updated_at","upload_at")}
 
 
 def tasks(w,c):
@@ -84,10 +88,31 @@ def _export(w,c,job):
     return path,row
 
 
-def enqueue(w,c,job,title,description,category_id,made_for_kids,consent,expected_output=None):
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def _validate_upload_time(value):
+    if value is None:
+        return None
+    try:
+        due = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if due.utcoffset() is None:
+            raise ValueError()
+        due = due.astimezone(timezone.utc)
+    except (ValueError, TypeError, AttributeError, OverflowError) as exc:
+        raise ValueError("Choose an upload time with a timezone") from exc
+    now = _now()
+    if due <= now or due > now + timedelta(days=365):
+        raise ValueError("Schedule a future upload time within one year")
+    return due.isoformat(timespec="microseconds")
+
+
+def enqueue(w,c,job,title,description,category_id,made_for_kids,consent,expected_output=None,upload_at=None):
     initialize()
     if consent is not True:
         raise ValueError("Explicit private upload approval is required")
+    upload_at = _validate_upload_time(upload_at)
     if not isinstance(made_for_kids,bool):
         raise ValueError("Select whether the video is made for kids")
     if not isinstance(title,str) or not title.strip() or len(title.strip())>100 or any(ch in title for ch in "<>"):
@@ -116,9 +141,9 @@ def enqueue(w,c,job,title,description,category_id,made_for_kids,consent,expected
         if not latest or latest["output_path"]!=export["output_path"]:
             raise ValueError("Export changed during upload approval; review the newest video")
         db.execute("""INSERT INTO youtube_uploads
-            (job_id,workspace_id,channel_id,remote_channel_id,state,title,description,category_id,made_for_kids,file_sha256,file_bytes)
-            VALUES(?,?,?,?,'pending',?,?,?,?,?,?)""",
-            (job,w,c,link["remote_channel_id"],title.strip(),description,category_id,int(made_for_kids),digest,size))
+            (job_id,workspace_id,channel_id,remote_channel_id,state,title,description,category_id,made_for_kids,file_sha256,file_bytes,upload_at)
+            VALUES(?,?,?,?,'pending',?,?,?,?,?,?,?)""",
+            (job,w,c,link["remote_channel_id"],title.strip(),description,category_id,int(made_for_kids),digest,size,upload_at))
         db.execute("""INSERT INTO audit_log(workspace_id,channel_id,job_id,action)
             VALUES(?,?,?,'youtube_private_upload_approved')""",(w,c,job))
         return _public(db.execute("SELECT * FROM youtube_uploads WHERE job_id=?",(job,)).fetchone())
@@ -304,7 +329,10 @@ def run_once():
             db.execute("""UPDATE youtube_uploads SET state='interrupted',
                 error='Upload worker stopped; retry resumes the same session',updated_at=CURRENT_TIMESTAMP
                 WHERE state='uploading'""")
-            row=db.execute("SELECT * FROM youtube_uploads WHERE state='pending' ORDER BY created_at,job_id LIMIT 1").fetchone()
+            row=db.execute("""SELECT * FROM youtube_uploads WHERE state='pending'
+                AND (upload_at IS NULL OR upload_at<=?)
+                ORDER BY COALESCE(upload_at,replace(created_at,' ','T')||'.000000+00:00'),job_id LIMIT 1""",
+                (_now().isoformat(timespec="microseconds"),)).fetchone()
             if not row:
                 return None
             job=row["job_id"]

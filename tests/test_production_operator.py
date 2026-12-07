@@ -71,6 +71,23 @@ class OperatorTests(unittest.TestCase):
         core.transition(self.w,result["job_id"],"approved")
         self.assertEqual(op.queue_recommended(self.w,self.c,task["id"])["state"],"pending")
 
+    def test_payoff_first_changes_the_draft_and_first_clip_not_the_approval_gate(self):
+        with patch.object(media,"detect_changes",return_value=[15,28]):
+            media.scan_media(self.w,self.c,self.asset,8,.35,120)
+        ids=[item["id"] for item in media.candidates(self.w,self.c,self.asset)]
+        task=op.schedule(self.w,self.c,"Gaming experiment","short",asset_id=self.asset,experiment="payoff_first")
+        with patch.object(op.ranker,"rank_asset",return_value=[
+                {"candidate_id":ids[0],"score":30},
+                {"candidate_id":ids[1],"score":60},
+                {"candidate_id":ids[2],"score":95}]):
+            result=op.run_once()
+        self.assertEqual(result["candidate_ids"],[ids[2],ids[0],ids[1]])
+        self.assertEqual(result["id"],task["id"])
+        self.assertEqual(result["state"],"review")
+        self.assertIn("Show the strongest original moment",ai.drafts(self.w,self.c)[0]["result"]["hook"])
+        with self.assertRaises(ValueError):
+            op.queue_recommended(self.w,self.c,task["id"])
+
     def test_failure_has_no_duplicate_job_and_retry_works(self):
         task=self.schedule()
         with patch.object(ai,"offline",side_effect=RuntimeError("generation failure")):

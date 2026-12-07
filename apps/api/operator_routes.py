@@ -14,6 +14,7 @@ class Schedule(BaseModel):
     clip_seconds: float=Field(default=30,ge=1,le=120,allow_inf_nan=False)
     scan_seconds: float=Field(default=120,ge=2,le=600,allow_inf_nan=False)
     profile: Literal["balanced","tactical","sandbox"]="balanced"
+    experiment: Literal["payoff_first"] | None=None
 
 def checked(fn,*args):
     try:
@@ -30,7 +31,7 @@ def tasks(w:int,c:int):
 @router.post("/tasks",status_code=201)
 def schedule(body:Schedule,w:int,c:int):
     return checked(op.schedule,w,c,body.topic,body.format,body.due_at,body.asset_id,
-                   body.clip_seconds,body.scan_seconds,body.profile)
+                   body.clip_seconds,body.scan_seconds,body.profile,body.experiment)
 
 @router.post("/tasks/{task}/cancel")
 def cancel(w:int,c:int,task:int):

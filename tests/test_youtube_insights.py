@@ -1,4 +1,5 @@
 import json
+from datetime import date, datetime, timedelta, timezone
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +92,32 @@ class InsightsTests(unittest.TestCase):
         self.assertEqual(report["metrics"]["views"],42)
         self.assertIsNone(report["metrics"]["subscribersLost"])
         self.assertEqual(call.call_args.kwargs["params"]["ids"],"channel==MINE")
+
+    def test_growth_review_auth_required_and_keeps_content_types_separate(self):
+        with patch.object(yt,"_request") as request:
+            with self.assertRaises(ValueError):
+                insights.growth_review(self.w,self.c)
+            request.assert_not_called()
+        with core.connect() as db:
+            db.execute("UPDATE youtube_links SET analytics_authorized=1")
+        start=date(2026,11,21)
+        rows=[[(start+timedelta(days=i)).isoformat(),"SHORTS",50,60 if i<7 else 48] for i in range(14)]
+        rows += [[start.isoformat(),"VIDEO_ON_DEMAND",500,30],[start.isoformat(),"LIVE_STREAM",999,90]]
+        response={"columnHeaders":[{"name":k} for k in ("day","creatorContentType","engagedViews","averageViewPercentage")],"rows":rows}
+        with patch.object(insights,"datetime",wraps=datetime) as clock, \
+             patch.object(yt,"read_channel",return_value={"id":"UC-owner"}), \
+             patch.object(yt,"_request") as request, patch.object(yt,"_json",return_value=response):
+            clock.now.return_value=datetime(2026,12,7,12,tzinfo=timezone.utc)
+            result=insights.growth_review(self.w,self.c)
+        self.assertEqual(result["start_date"],"2026-11-21")
+        self.assertEqual(request.call_args.kwargs["params"]["dimensions"],"day,creatorContentType")
+        shorts,long=result["reviews"]
+        self.assertEqual(shorts["change_pp"],-12)
+        self.assertEqual(shorts["experiment"],"payoff_first")
+        self.assertEqual(long["previous"]["engaged_views"],500)
+        self.assertIsNone(long["current"]["engaged_views"])
+        self.assertIsNone(long["change_pp"])
+        self.assertIsNone(long["experiment"])
 
     def test_http_insights_loopback_and_scope(self):
         from fastapi.testclient import TestClient

@@ -14,6 +14,7 @@ def initialize():
     ranker.initialize()
     render_queue.initialize()
     with core.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute("""CREATE TABLE IF NOT EXISTS operator_tasks(
             id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
             channel_id INTEGER NOT NULL REFERENCES channels(id), topic TEXT NOT NULL,
@@ -22,6 +23,8 @@ def initialize():
             state TEXT NOT NULL CHECK(state IN ('pending','running','review','failed','interrupted','cancelled')),
             job_id INTEGER REFERENCES production_jobs(id), candidate_ids_json TEXT NOT NULL DEFAULT '[]',
             error TEXT, attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        if "experiment" not in {r["name"] for r in db.execute("PRAGMA table_info(operator_tasks)")}:
+            db.execute("ALTER TABLE operator_tasks ADD COLUMN experiment TEXT")
         db.execute("CREATE INDEX IF NOT EXISTS idx_operator_due ON operator_tasks(state,due_at,id)")
 
 
@@ -51,11 +54,13 @@ def _public(row):
     return result
 
 
-def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_seconds=120,profile="balanced"):
+def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_seconds=120,profile="balanced",experiment=None):
     initialize()
     ai.channel(w,c)
     if not isinstance(topic,str) or not 3<=len(topic.strip())<=180 or fmt not in ("short","long"):
         raise ValueError("Invalid topic or format")
+    if experiment not in (None,"payoff_first"):
+        raise ValueError("Unknown growth experiment")
     if profile not in ("balanced","tactical","sandbox"):
         raise ValueError("Invalid ranking profile")
     if not all(isinstance(x,(int,float)) and math.isfinite(x) for x in (clip_seconds,scan_seconds)) or not (
@@ -66,8 +71,8 @@ def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_second
     due=_utc(due_at)
     with core.connect() as db:
         cur=db.execute("""INSERT INTO operator_tasks(workspace_id,channel_id,topic,format,due_at,asset_id,
-            clip_seconds,scan_seconds,profile,state) VALUES(?,?,?,?,?,?,?,?,?,'pending')""",
-            (w,c,topic.strip(),fmt,due,asset_id,clip_seconds,scan_seconds,profile))
+            clip_seconds,scan_seconds,profile,experiment,state) VALUES(?,?,?,?,?,?,?,?,?,?,'pending')""",
+            (w,c,topic.strip(),fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment))
         return _public(db.execute("SELECT * FROM operator_tasks WHERE id=?",(cur.lastrowid,)).fetchone())
 
 
@@ -131,6 +136,10 @@ def _suggest(row):
         selected.append(clip);total+=clip["duration_seconds"]
         if len(selected)>=3:
             break
+    if row["experiment"]=="payoff_first" and selected:
+        # Most promising heuristic candidate first, not a semantic action detector.
+        opener,*remaining=selected
+        return [opener["id"],*[r["id"] for r in sorted(remaining,key=lambda x:x["start_seconds"])]]
     return [r["id"] for r in sorted(selected,key=lambda x:x["start_seconds"])]
 
 
@@ -138,6 +147,11 @@ def _execute(row):
     w,c,task=row["workspace_id"],row["channel_id"],row["id"]
     ch=ai.channel(w,c)
     pack=ai.validate_pack(ai.offline(ch,row["topic"],row["format"],ai.memory(w,c)))
+    if row["experiment"]=="payoff_first":
+        pack["hook"]="[Review the clip] Show the strongest original moment before explaining the setup."
+        pack["outline"][0]="Open on the payoff, then give the viewer the short setup"
+        pack["script"]="EXPERIMENT: Open with your strongest original moment. Then explain the setup.\n"+pack["script"]
+        pack["research_needed"].append("Verify that the proposed opening shows the payoff; audio and scene scores cannot identify it.")
     candidate_ids=_suggest(row)
     fingerprint=hashlib.sha256(f"operator:{task}:{w}:{c}".encode()).hexdigest()
     with core.connect() as db:

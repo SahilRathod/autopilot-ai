@@ -4,7 +4,7 @@ import {FormEvent,useEffect,useState} from 'react';
 import {api} from '../lib/api';
 
 type Export = {job_id:number; quality:string; caption_mode:string; output_path:string};
-type Task = {job_id:number;title:string;state:string;file_bytes:number;bytes_uploaded:number;video_id:string|null;error:string|null};
+type Task = {job_id:number;title:string;state:string;file_bytes:number;bytes_uploaded:number;video_id:string|null;error:string|null;upload_at:string|null};
 
 export default function PrivateUploadPanel({workspaceId,channelId,remoteTitle,remoteId}:{
   workspaceId:number;channelId:number;remoteTitle:string;remoteId:string;
@@ -17,6 +17,7 @@ export default function PrivateUploadPanel({workspaceId,channelId,remoteTitle,re
   const [description,setDescription]=useState('');
   const [category,setCategory]=useState('20');
   const [kids,setKids]=useState('');
+  const [sendAt,setSendAt]=useState('');
   const [consent,setConsent]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -43,10 +44,11 @@ export default function PrivateUploadPanel({workspaceId,channelId,remoteTitle,re
     if(!valid||!consent||kids===''||busy)return;
     setBusy(true);setError('');
     try{
+      const due=sendAt ? new Date(sendAt).toISOString() : null;
       const row=await api<Task>(base+'/youtube/uploads',{method:'POST',body:JSON.stringify({
-        job_id:job,title,description,category_id:category,made_for_kids:kids==='yes',private_upload_approved:true,expected_output:reviewedOutput
+        job_id:job,title,description,category_id:category,made_for_kids:kids==='yes',private_upload_approved:true,expected_output:reviewedOutput,upload_at:due
       })});
-      setTasks(old=>[row,...old]);setJob(null);setConsent(false);setTitle('');setDescription('');setKids('');
+      setTasks(old=>[row,...old]);setJob(null);setConsent(false);setTitle('');setDescription('');setKids('');setSendAt('');
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
@@ -80,14 +82,17 @@ export default function PrivateUploadPanel({workspaceId,channelId,remoteTitle,re
       <label>Audience<select required value={kids} disabled={busy} onChange={e=>{setKids(e.target.value);setConsent(false);}}>
         <option value="">Choose the correct audience declaration</option><option value="yes">Yes, made for kids</option><option value="no">No, not made for kids</option>
       </select></label>
+      <label>Private upload time (optional, your local time)<input type="datetime-local" value={sendAt} disabled={busy} onChange={e=>{setSendAt(e.target.value);setConsent(false);}}/></label>
+      <p>The local worker starts an approved transfer when due. If it was offline, it starts the next time it runs. Public scheduling is separate.</p>
       <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> I reviewed this video and metadata, have rights to upload it, and approve sending it privately to {remoteTitle}.</label>
-      <button type="submit" className="button primary" disabled={busy||!valid||!title.trim()||!consent||!kids}>Queue private upload</button>
+      <button type="submit" className="button primary" disabled={busy||!valid||!title.trim()||!consent||!kids}>{sendAt?'Schedule private upload':'Queue private upload'}</button>
     </form>
     <h3>Upload history and confirmed transfer progress</h3>
     {!tasks.length&&<p>No uploads requested. Keep the local upload worker running.</p>}
     {tasks.map(t=><div key={t.job_id} className="assembly-clip-row">
       <div><strong>{t.title} · {t.state.replaceAll('_',' ')}</strong>
       <p className="media-muted">{t.file_bytes>0?Math.floor(100*t.bytes_uploaded/t.file_bytes):0}% bytes confirmed by Google · Job #{t.job_id}</p>
+      {t.upload_at&&<p className="media-muted">Private upload due: {new Date(t.upload_at).toLocaleString()}</p>}
       {t.error&&<p className="media-muted">{t.error}</p>}
       {t.video_id&&<a href={'https://studio.youtube.com/video/'+t.video_id+'/edit'} target="_blank" rel="noreferrer">Review private video in YouTube Studio</a>}
       </div>

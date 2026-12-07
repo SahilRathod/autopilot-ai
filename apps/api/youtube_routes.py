@@ -21,6 +21,7 @@ class PrivateUploadRequest(BaseModel):
     made_for_kids: StrictBool
     private_upload_approved: StrictBool
     expected_output: str = Field(min_length=1,max_length=4096)
+    upload_at: str | None = Field(default=None, max_length=40)
 
 
 def local_request(request):
@@ -99,7 +100,7 @@ def list_uploads(request: Request, w: int, c: int):
 @router.post("/workspaces/{w}/channels/{c}/youtube/uploads",status_code=202)
 def queue_upload(request: Request, w: int, c: int, body: PrivateUploadRequest):
     return checked(request, upload.enqueue,w,c,body.job_id,body.title,body.description,
-                   body.category_id,body.made_for_kids,body.private_upload_approved,body.expected_output)
+                   body.category_id,body.made_for_kids,body.private_upload_approved,body.expected_output,body.upload_at)
 
 
 @router.post("/workspaces/{w}/channels/{c}/youtube/uploads/{job}/retry",status_code=202)
@@ -120,6 +121,11 @@ def authorize_analytics(request: Request, w: int, c: int, body: ExplicitRequest)
 @router.get("/workspaces/{w}/channels/{c}/youtube/insights")
 def channel_insights(request: Request, w: int, c: int):
     return checked(request, insights.snapshot, w, c)
+
+
+@router.get("/workspaces/{w}/channels/{c}/youtube/insights/growth")
+def growth_review(request: Request, w: int, c: int):
+    return checked(request, insights.growth_review,w,c)
 
 
 @router.get("/workspaces/{w}/channels/{c}/youtube/insights/report")
