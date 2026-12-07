@@ -1,8 +1,8 @@
 """Scheduled local operator API."""
 from typing import Literal
 from fastapi import APIRouter,HTTPException
-from pydantic import BaseModel,ConfigDict,Field,StrictBool
-from app import production_operator as op
+from pydantic import BaseModel,ConfigDict,Field,StrictBool,StrictInt
+from app import production_operator as op, recurring_production as recurring
 router=APIRouter(prefix="/api/v1/workspaces/{w}/channels/{c}/operator",tags=["Content planner"])
 
 class Reference(BaseModel):
@@ -53,3 +53,31 @@ def retry(w:int,c:int,task:int):
 @router.post("/tasks/{task}/render",status_code=202)
 def render(w:int,c:int,task:int):
     return checked(op.queue_recommended,w,c,task)
+
+
+@router.post("/tasks/{task}/approve-and-render",status_code=202)
+def approve_and_render(w:int,c:int,task:int):
+    return checked(op.queue_recommended,w,c,task,True)
+
+
+class RecurringRule(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    topic: str = Field(min_length=3,max_length=100)
+    format: Literal["short","long","both"] = "short"
+    every_days: int = Field(strict=True,ge=1,le=30)
+    searches_youtube: StrictBool
+    asset_ids: list[StrictInt] = Field(min_length=1,max_length=30)
+    rights_confirmed: StrictBool
+
+@router.get("/recurring")
+def recurring_status(w:int,c:int):
+    return checked(recurring.status,w,c)
+
+@router.put("/recurring")
+def recurring_save(body:RecurringRule,w:int,c:int):
+    return checked(recurring.save,w,c,body.topic,body.format,body.every_days,body.searches_youtube,
+                   body.asset_ids,body.rights_confirmed)
+
+@router.post("/recurring/pause")
+def recurring_pause(w:int,c:int):
+    return checked(recurring.pause,w,c)

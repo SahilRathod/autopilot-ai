@@ -130,7 +130,7 @@ def export_file(workspace_id, channel_id, job_id):
 
 
 def prepare_job(workspace_id, channel_id, job_id, candidate_ids, quality="fast",
-               audio_mode="preserve", caption_mode="none", caption_lines=None):
+               audio_mode="preserve", caption_mode="none", caption_lines=None, *, _approve_with_queue=False):
     """Validate approval, candidate scope and export settings before processing."""
     caption_lines = [] if caption_lines is None else caption_lines
     _verify_settings(audio_mode, quality, caption_mode, caption_lines)
@@ -146,7 +146,8 @@ def prepare_job(workspace_id, channel_id, job_id, candidate_ids, quality="fast",
             SELECT id, state, format FROM production_jobs
             WHERE id=? AND workspace_id=? AND channel_id=?
         """, (job_id, workspace_id, channel_id)).fetchone()
-        if job is None or job["state"] != "approved":
+        allowed = ("ready_for_review", "approved") if _approve_with_queue else ("approved",)
+        if job is None or job["state"] not in allowed:
             raise ValueError("Production job must be approved in the selected channel")
         existing = db.execute("SELECT 1 FROM job_renders WHERE job_id=?", (job_id,)).fetchone()
         if existing:

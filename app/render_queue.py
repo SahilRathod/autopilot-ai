@@ -72,17 +72,24 @@ def list_tasks(workspace_id, channel_id):
 
 
 def enqueue(workspace_id, channel_id, job_id, candidate_ids, quality="fast",
-            audio_mode="preserve", caption_mode="none", caption_lines=None):
+            audio_mode="preserve", caption_mode="none", caption_lines=None, *, approve_review=False):
     initialize()
     _, _, _, lines = assembly.prepare_job(workspace_id, channel_id, job_id, candidate_ids,
-                                          quality, audio_mode, caption_mode, caption_lines)
+                                          quality, audio_mode, caption_mode, caption_lines,
+                                          _approve_with_queue=approve_review)
     request = dict(candidate_ids=candidate_ids, quality=quality, audio_mode=audio_mode,
                    caption_mode=caption_mode, caption_lines=lines)
     with core.connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("""SELECT 1 FROM production_jobs WHERE id=? AND workspace_id=?
-                          AND channel_id=? AND state='approved'""",
-                          (job_id, workspace_id, channel_id)).fetchone():
+        if approve_review:
+            changed = db.execute("""UPDATE production_jobs SET state='approved' WHERE id=? AND workspace_id=?
+                                 AND channel_id=? AND state='ready_for_review'""", (job_id, workspace_id, channel_id))
+            if changed.rowcount != 1:
+                raise ValueError("Only a job waiting for review can be approved and queued")
+            db.execute("""INSERT INTO audit_log(workspace_id,channel_id,job_id,action)
+                          VALUES(?,?,?,'state_approved')""",(workspace_id,channel_id,job_id))
+        elif not db.execute("""SELECT 1 FROM production_jobs WHERE id=? AND workspace_id=?
+                            AND channel_id=? AND state='approved'""", (job_id, workspace_id, channel_id)).fetchone():
             raise ValueError("Job must be approved")
         for table in ("job_renders", "assembly_exports", "render_tasks"):
             if db.execute("SELECT 1 FROM " + table + " WHERE job_id=?", (job_id,)).fetchone():
@@ -160,6 +167,10 @@ def main():
     args = parser.parse_args()
     core.initialize()
     media.initialize()
+    if not args.once:
+        from app import production_operator, recurring_production
+        production_operator.initialize()
+        recurring_production.initialize()
     while True:
         try:
             result = run_once()
@@ -168,7 +179,7 @@ def main():
             if args.once:
                 break
             if result is None:
-                from app import production_operator
+                recurring_production.run_once()
                 planned = production_operator.run_once()
                 if planned:
                     print(json.dumps(planned), flush=True)

@@ -57,3 +57,16 @@
 .assembly-results .media-video{border-radius:10px;border:1px solid #354761;max-height:460px}
 .assembly-studio small{line-height:1.5}
 @media(max-width:700px){.assembly-clip-row{align-items:flex-start}.assembly-order{flex-wrap:wrap}}
+
+.planner-grid { align-items: start; }
+.planner-grid .stack-form { margin-top: 0; }
+.planner-grid .inline-form { flex-wrap: wrap; justify-content: flex-start; }
+.planner-grid .assembly-clip-row { align-items: flex-start; }
+.planner-grid .assembly-clip-row>.stack-form { min-width: 0; }
+.recurring-production p { margin-bottom: 0; }
+.recurring-production fieldset { min-inline-size: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.recurring-production legend { padding: 0 6px; }
+.recurring-production .recurring-check { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; line-height: 1.55; }
+.recurring-production fieldset .recurring-check + .recurring-check { margin-top: 8px; }
+.recurring-production input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: #6a8ef7; }
+.planner-video { display: block; width: 100%; max-height: 490px; background: #09111c; border-radius: 8px; }

@@ -93,11 +93,15 @@ def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_second
     reference=_reference(reference,asset_id)
     due=_utc(due_at)
     with core.connect() as db:
-        cur=db.execute("""INSERT INTO operator_tasks(workspace_id,channel_id,topic,format,due_at,asset_id,
-            clip_seconds,scan_seconds,profile,experiment,reference_json,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')""",
-            (w,c,topic.strip(),fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment,
-             json.dumps(reference,ensure_ascii=False) if reference else None))
-        return _public(db.execute("SELECT * FROM operator_tasks WHERE id=?",(cur.lastrowid,)).fetchone())
+        task = _insert(db,w,c,topic.strip(),fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment,reference)
+        return _public(_get(db,w,c,task))
+
+
+def _insert(db,w,c,topic,fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment,reference):
+    return db.execute("""INSERT INTO operator_tasks(workspace_id,channel_id,topic,format,due_at,asset_id,
+        clip_seconds,scan_seconds,profile,experiment,reference_json,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')""",
+        (w,c,topic,fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment,
+         json.dumps(reference,ensure_ascii=False) if reference else None)).lastrowid
 
 
 def tasks(w,c):
@@ -222,7 +226,7 @@ def run_once():
                 return _public(_get(db,row["workspace_id"],row["channel_id"],row["id"]))
 
 
-def queue_recommended(w,c,task):
+def queue_recommended(w,c,task,approve_review=False):
     initialize()
     with core.connect() as db:
         row=_get(db,w,c,task)
@@ -233,6 +237,7 @@ def queue_recommended(w,c,task):
             raise ValueError("No suggested footage; choose footage in Media Studio")
         job=db.execute("SELECT state FROM production_jobs WHERE id=? AND workspace_id=? AND channel_id=?",
                        (row["job_id"],w,c)).fetchone()
-        if not job or job["state"]!="approved":
-            raise ValueError("Approve the production job in Approval center first")
-    return render_queue.enqueue(w,c,row["job_id"],ids,"fast","preserve","none",[])
+        if not job or job["state"]!=("ready_for_review" if approve_review else "approved"):
+            raise ValueError("The draft is no longer awaiting review" if approve_review else
+                             "Approve the production job in Approval center first")
+    return render_queue.enqueue(w,c,row["job_id"],ids,"fast","preserve","none",[],approve_review=approve_review)
