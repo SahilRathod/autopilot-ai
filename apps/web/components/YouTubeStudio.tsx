@@ -11,10 +11,10 @@ type Status = {configured:boolean; windows_supported:boolean; connected:boolean;
   upload_authorized:boolean; analytics_authorized:boolean; manage_authorized:boolean; permission:string; channel:Profile|null; updated_at:string|null};
 type Auth = {authorization_url:string; expires_in:number};
 
-export default function YouTubeStudio({workspaceId, channels, onChanged}: {
-  workspaceId:number; channels:Channel[]; onChanged:()=>void;
+export default function YouTubeStudio({workspaceId, channels, onChanged,initialChannelId}: {
+  workspaceId:number; channels:Channel[]; onChanged:()=>void; initialChannelId?:number;
 }) {
-  const [selected,setSelected]=useState<number|null>(channels[0]?.id ?? null);
+  const [selected,setSelected]=useState<number|null>(initialChannelId??channels[0]?.id??null);
   const current=channels.some(c=>c.id===selected)?selected:channels[0]?.id ?? null;
   const base=current===null?'':'/workspaces/'+workspaceId+'/channels/'+current+'/youtube';
   const [status,setStatus]=useState<Status|null>(null);

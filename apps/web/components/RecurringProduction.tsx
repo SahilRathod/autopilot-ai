@@ -5,7 +5,7 @@ import {api} from '../lib/api';
 type Asset={id:number;filename:string};
 type Rule={enabled:boolean;topic:string;format:'short'|'long'|'both';every_days:number;searches_youtube:boolean;asset_ids:number[];next_due:string;state:string;last_task_id:number|null;drafts_created:number};
 
-export default function RecurringProduction({base,assets}:{base:string;assets:Asset[]}){
+export default function RecurringProduction({base,assets,onChanged}:{base:string;assets:Asset[];onChanged?:(running:boolean)=>void}){
   const url=base+'/operator/recurring';
   const [rule,setRule]=useState<Rule|null>(null);
   const [topic,setTopic]=useState(''),[format,setFormat]=useState<'short'|'long'|'both'>('short');
@@ -37,7 +37,7 @@ export default function RecurringProduction({base,assets}:{base:string;assets:As
       const r=await api<Rule|null>(e?url:url+'/pause',e?{method:'PUT',body:JSON.stringify({
         topic,format,every_days:Number(days),searches_youtube:search,asset_ids:ids,rights_confirmed:rights
       })}:{method:'POST'});
-      setRule(r);setRights(false);
+      setRule(r);setRights(false);onChanged?.(Boolean(r?.enabled));
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
@@ -56,7 +56,7 @@ export default function RecurringProduction({base,assets}:{base:string;assets:As
       <label>Days between drafts<input required type="number" min={1} max={30} step={1} value={days} onChange={e=>setDays(e.target.value)}/></label>
       <label className="recurring-check"><input type="checkbox" checked={search} onChange={e=>setSearch(e.target.checked)}/> Attach a recent YouTube search result as a reference only</label>
       <fieldset><legend>Recordings you own (up to 30)</legend>
-        {!assets.length&&<p>Register your footage in Media Studio first.</p>}
+        {!assets.length&&<p>Register a recording before starting this schedule.</p>}
         {assets.map(a=><label key={a.id} className="recurring-check">
           <input type="checkbox" checked={ids.includes(a.id)} disabled={ids.length>=30&&!ids.includes(a.id)} onChange={e=>{
             setIds(old=>e.target.checked?[...old,a.id]:old.filter(id=>id!==a.id));setRights(false);

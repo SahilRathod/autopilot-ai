@@ -70,3 +70,19 @@
 .recurring-production fieldset .recurring-check + .recurring-check { margin-top: 8px; }
 .recurring-production input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: #6a8ef7; }
 .planner-video { display: block; width: 100%; max-height: 490px; background: #09111c; border-radius: 8px; }
+
+.desk-shell .main-area{background:#eeefe7;color:#262b20;--line:#cbd1bf}
+.desk-shell .topbar{min-height:52px;border-color:#cbd1bf}
+.desk-shell .breadcrumbs{color:#42503a}
+.desk-shell .top-actions{display:none}
+.desk-shell .sidebar{background:#21261d;border-color:#353d2c}
+.desk-shell .sidebar .brand-mark{background:#d9ef9e;color:#263720;box-shadow:none;border-radius:5px}
+.desk-shell .sidebar .brand strong{color:#d9ef9e}
+.desk-shell .sidebar .brand small,.desk-shell .sidebar .nav-label{color:#bdc7b2}
+.desk-shell .nav-item{color:#c5d0bc}
+.desk-shell .nav-item:hover{background:#374232;color:#f3f5ed}
+.desk-shell .nav-item.active{background:#434f38;color:#f5ffe9}
+.desk-shell .nav-item:focus-visible,.desk-shell .sidebar select:focus-visible{outline:2px solid #d9ef9e;outline-offset:2px}
+.desk-shell .footer{border-color:#cbd1bf;color:#505b47}
+.nav-icon svg{display:block;margin-inline:auto}
+.desk-shell{background:#21261d}

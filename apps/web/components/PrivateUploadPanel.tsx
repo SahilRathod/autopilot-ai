@@ -6,14 +6,14 @@ import {api} from '../lib/api';
 type Export = {job_id:number; quality:string; caption_mode:string; output_path:string};
 type Task = {job_id:number;title:string;state:string;file_bytes:number;bytes_uploaded:number;video_id:string|null;error:string|null;upload_at:string|null};
 
-export default function PrivateUploadPanel({workspaceId,channelId,remoteTitle,remoteId}:{
-  workspaceId:number;channelId:number;remoteTitle:string;remoteId:string;
+export default function PrivateUploadPanel({workspaceId,channelId,remoteTitle,remoteId,initialJob,initialTitle}:{
+  workspaceId:number;channelId:number;remoteTitle:string;remoteId:string;initialJob?:number;initialTitle?:string;
 }){
   const base='/workspaces/'+workspaceId+'/channels/'+channelId;
   const [files,setFiles]=useState<Export[]>([]);
   const [tasks,setTasks]=useState<Task[]>([]);
-  const [job,setJob]=useState<number|null>(null);
-  const [title,setTitle]=useState('');
+  const [job,setJob]=useState<number|null>(initialJob??null);
+  const [title,setTitle]=useState(initialTitle??'');
   const [description,setDescription]=useState('');
   const [category,setCategory]=useState('20');
   const [kids,setKids]=useState('');

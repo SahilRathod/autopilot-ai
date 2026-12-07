@@ -1,7 +1,6 @@
 'use client';
 import {FormEvent,useEffect,useState} from 'react';
 import {api,type Channel,type ProductionJob} from '../lib/api';
-import RecurringProduction from './RecurringProduction';
 import DraftContentEditor from './DraftContentEditor';
 type Asset={id:number;filename:string};
 type Task={id:number;topic:string;format:string;due_at:string;state:string;asset_id:number|null;job_id:number|null;candidate_ids:number[];error:string|null;reference:{video_id:string;source:"owned"|"licensed";rights_note:string}|null};
@@ -46,7 +45,7 @@ export default function PlannerStudio({workspaceId,channels,onReview}:{workspace
   return <div className="two-col main-sidebar planner-grid">
     <div className="planner-controls">
     {!!channels.length&&<div className="panel stack-form"><label>Channel<select value={channel??''} disabled={busy} onChange={e=>setSelected(Number(e.target.value))}>{channels.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label></div>}
-    {base&&<RecurringProduction key={base} base={base} assets={assets}/>}
+
     <section className="panel stack-form"><h2>Schedule a one-off draft</h2><p>Prepare a draft for a specific topic and date.</p>
     {error&&<div className="notice danger" role="alert">{error}</div>}{notice&&<div className="notice success" role="status">{notice}</div>}
     {!channels.length?<p>Create a channel first.</p>:<form className="stack-form" onSubmit={schedule}>

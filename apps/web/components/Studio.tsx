@@ -3,22 +3,34 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import MediaStudio from './MediaStudio';
 import YouTubeStudio from './YouTubeStudio';
+import ChannelDesk from './ChannelDesk';
 import PlannerStudio from './PlannerStudio';
 import DraftContentEditor from './DraftContentEditor';
 import { api, type AuditEvent, type Channel, type Overview, type ProductionJob, type Workspace } from '../lib/api';
 
 type Section = 'overview' | 'channels' | 'production' | 'media' | 'youtube' | 'planner' | 'ai' | 'reviews' | 'activity';
-const nav: { id: Section; icon: string; label: string }[] = [
-  { id: 'overview', icon: '◫', label: 'Overview' },
-  { id: 'channels', icon: '▣', label: 'Channels' },
-  { id: 'youtube', icon: '▶', label: 'YouTube accounts' },
-  { id: 'production', icon: '▤', label: 'Production queue' },
-  { id: 'planner', icon: '◷', label: 'Content planner' },
-  { id: 'media', icon: '▶', label: 'Media Studio' },
-  { id: 'ai', icon: '✦', label: 'AI Director' },
-  { id: 'reviews', icon: '✓', label: 'Approval center' },
-  { id: 'activity', icon: '◷', label: 'Activity history' },
+const nav: { id: Section; label: string }[] = [
+  { id: 'overview', label: 'Channel desk' },
+  { id: 'channels', label: 'Channels' },
+  { id: 'youtube', label: 'YouTube accounts' },
+  { id: 'production', label: 'Production queue' },
+  { id: 'planner', label: 'Content planner' },
+  { id: 'media', label: 'Media Studio' },
+  { id: 'ai', label: 'AI Director' },
+  { id: 'reviews', label: 'Approval center' },
+  { id: 'activity', label: 'Activity history' },
 ];
+const navLines:Record<Section,string>={
+  overview:'M3 4h18v16H3z M3 9h18 M10 9v11',
+  channels:'M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M2 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2 M17 7h5 M17 11h5 M17 15h5',
+  youtube:'M3 6h18v12H3z M10 9l5 3-5 3z',
+  production:'M4 5h16v14H4z M7 9h10 M7 12h10 M7 15h7',
+  planner:'M4 6h16v14H4z M4 10h16 M8 4v4 M16 4v4 M8 14h2 M13 14h2',
+  media:'M3 5h18v14H3z M3 16l6-5 4 4 3-2 5 5 M16 9h.1',
+  ai:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
+  reviews:'M4 5h16v14H4z M8 12l3 3 5-6',
+  activity:'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 7v5l3 2',
+};
 const actions: Record<string, { label: string; next: string; secondary?: boolean }[]> = {
   draft: [{ label: 'Submit for review', next: 'ready_for_review' }, { label: 'Reject', next: 'rejected', secondary: true }],
   ready_for_review: [{ label: 'Approve', next: 'approved' }, { label: 'Reject', next: 'rejected', secondary: true }],
@@ -29,6 +41,7 @@ const actions: Record<string, { label: string; next: string; secondary?: boolean
 function displayState(state: string) { return state.replaceAll('_', ' '); }
 
 export default function Studio() {
+  const [youtubeChannel,setYoutubeChannel]=useState<number|undefined>();
   const [section, setSection] = useState<Section>('overview');
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
@@ -110,19 +123,19 @@ export default function Studio() {
     if (workspaceId === null) return;
     await change(() => api(`/workspaces/${workspaceId}/jobs/${id}/transition`, {method:'POST', body:JSON.stringify({to:next})}), 'Job marked ' + displayState(next));
   }
-  const activeWorkspace = workspaces.find(w => w.id === workspaceId);
+  const desk = section==='overview' && workspaceId!==null;
   const filteredJobs = useMemo(() => jobs.filter(j => filterChannel === 'all' || String(j.channel_id) === filterChannel), [jobs, filterChannel]);
   const reviewJobs = filteredJobs.filter(j => ['ready_for_review', 'approved'].includes(j.state));
   const nameOfChannel = (id: number) => channels.find(c => c.id === id)?.name ?? 'Unknown channel';
 
-  return <div className="app-shell">
+  return <div className={desk?"app-shell desk-shell":"app-shell"}>
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">✦</span><span>Autopilot <strong>AI</strong><small>CREATOR STUDIO</small></span></div>
       <div className="workspace-select"><span className="overline">WORKSPACE</span><select aria-label="Select workspace" value={workspaceId ?? ''} onChange={e => { setWorkspaceId(Number(e.target.value)); setFilterChannel('all'); }} disabled={!workspaces.length}>
         {workspaces.length ? workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>) : <option value="">No workspace yet</option>}
       </select></div>
       <p className="overline nav-label">MANAGE</p>
-      <nav className="navigation">{nav.map(n => <button className={'nav-item ' + (section === n.id ? 'active':'')} key={n.id} onClick={() => setSection(n.id)}><span className="nav-icon">{n.icon}</span>{n.label}{n.id === 'reviews' && !!overview?.pending_review && <span className="nav-count">{overview.pending_review}</span>}</button>)}</nav>
+      <nav className="navigation">{nav.map(n => <button className={'nav-item ' + (section === n.id ? 'active':'')} key={n.id} aria-current={section===n.id?"page":undefined} onClick={() => {setYoutubeChannel(undefined);setSection(n.id);}}><span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={navLines[n.id]}/></svg></span>{n.label}{n.id === 'reviews' && !!overview?.pending_review && <span className="nav-count">{overview.pending_review}</span>}</button>)}</nav>
       <div className="sidebar-bottom"><span className="status-dot"/> LOCAL MODE <span className="version">V1.0 RC2</span><p>Private uploads require explicit approval. Automatic publishing is disabled.</p></div>
     </aside>
     <main className="main-area">
@@ -131,22 +144,12 @@ export default function Studio() {
         {error && <div className="notice danger" role="alert">{error} <button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
         {status && <div className="notice success" role="status">{status}<button aria-label="Dismiss message" onClick={() => setStatus('')}>×</button></div>}
         {loading ? <div className="panel empty">Connecting to local backend…</div> : <>
-          <div className="page-heading"><div><span className="eyebrow">YOUR CREATOR CONTROL CENTER</span><h1>{section === 'overview' ? `Welcome to ${activeWorkspace?.name ?? 'Autopilot AI'}` : nav.find(n => n.id === section)?.label}</h1><p>{section === 'overview' ? 'Organize channels, draft content and review your production pipeline.' : 'Local production stays on your computer. YouTube data is fetched only with your permission.'}</p></div><button className="button ghost" disabled={busy || workspaceId === null} onClick={() => workspaceId !== null && reloadCurrent(workspaceId).catch(e=>setError(String(e)))}>↻ Refresh</button></div>
+          {!desk&&<div className="page-heading"><div><span className="eyebrow">YOUR CREATOR CONTROL CENTER</span><h1>{nav.find(n => n.id === section)?.label}</h1><p>{section === 'overview' ? 'Organize channels, draft content and review your production pipeline.' : 'Local production stays on your computer. YouTube data is fetched only with your permission.'}</p></div><button className="button ghost" disabled={busy || workspaceId === null} onClick={() => workspaceId !== null && reloadCurrent(workspaceId).catch(e=>setError(String(e)))}>↻ Refresh</button></div>}
           {workspaces.length === 0 ? <div className="panel onboarding"><div className="onboarding-icon">✦</div><h2>Create your first workspace</h2><p>A workspace holds multiple channels and their independent production jobs.</p><form onSubmit={addWorkspace} className="inline-form"><input required maxLength={100} placeholder="e.g. My Creator Studio" value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)}/><button className="button primary" disabled={busy}>Create workspace</button></form></div> : <>
-            {section === 'overview' && <>
-              <div className="kpi-grid">
-                <Metric title="Channels" value={overview?.channels ?? 0} detail="Connected channel profiles" icon="▣"/>
-                <Metric title="Content jobs" value={overview?.total_jobs ?? 0} detail="Production records" icon="▤"/>
-                <Metric title="Needs approval" value={overview?.pending_review ?? 0} detail="Waiting for your review" icon="✓"/>
-                <Metric title="Local queue" value={overview?.queue ?? 0} detail="Not YouTube uploads" icon="◷"/>
-              </div>
-              <div className="two-col"><section className="panel"><div className="panel-heading"><div><h2>Production pipeline</h2><p>Live status of your locally tracked work</p></div></div>
-                <div className="pipeline">{['draft','ready_for_review','approved','queued','completed'].map(state => <div className="pipeline-step" key={state}><span className={'pipeline-number '+state}>{overview?.states[state] ?? 0}</span><small>{displayState(state)}</small></div>)}</div>
-                <button className="text-link" onClick={() => setSection('production')}>View all production jobs →</button>
-              </section><section className="panel"><div className="panel-heading"><div><h2>Platform readiness</h2><p>Clear status, no simulated analytics</p></div></div><div className="readiness-row"><span className="round-check">✓</span><div><strong>Local workspace engine</strong><small>Ready for channel and job management</small></div></div><div className="readiness-row"><span className="round-check">✓</span><div><strong>AI Director</strong><small>Generate offline or optional Gemini content packs</small></div></div><div className="readiness-row"><span className="round-soon">·</span><div><strong>YouTube publishing</strong><small>Explicit private uploads available; approved public schedules available</small></div></div></section></div>
-              <section className="panel"><div className="panel-heading"><div><h2>Recent production</h2><p>Latest video jobs from all your channels</p></div><button className="text-link" onClick={() => setSection('production')}>Manage queue →</button></div><JobList jobs={jobs.slice(0,5)} channelName={nameOfChannel} disabled={busy} onTransition={transition}/></section>
-            </>}
-            {section === 'youtube' && workspaceId !== null && <YouTubeStudio key={workspaceId} workspaceId={workspaceId} channels={channels} onChanged={() => reloadCurrent(workspaceId).catch(e => setError(String(e)))}/>}
+            {desk && workspaceId!==null && <ChannelDesk key={workspaceId} workspaceId={workspaceId}
+              channels={channels.filter(c=>c.workspace_id===workspaceId)} onChannels={()=>setSection('channels')}
+              onYouTube={id=>{setYoutubeChannel(id);setSection('youtube');}} onPlanner={()=>setSection('planner')}/>}
+            {section === 'youtube' && workspaceId !== null && <YouTubeStudio key={workspaceId} workspaceId={workspaceId} channels={channels} initialChannelId={youtubeChannel} onChanged={() => reloadCurrent(workspaceId).catch(e => setError(String(e)))}/>}
             {section === 'media' && workspaceId !== null && <MediaStudio key={workspaceId} workspaceId={workspaceId} channels={channels} jobs={jobs} onRendered={() => reloadCurrent(workspaceId).catch(e => setError(String(e)))}/>}
             {section === 'planner' && workspaceId !== null && <PlannerStudio key={workspaceId} workspaceId={workspaceId} channels={channels} onReview={()=>{setSection('reviews');reloadCurrent(workspaceId).catch(e=>setError(String(e)));}}/>}
             {section === 'ai' && workspaceId !== null && <AIDirector workspaceId={workspaceId} channels={channels} onSubmitted={() => reloadCurrent(workspaceId).catch(e => setError(String(e)))}/>}
