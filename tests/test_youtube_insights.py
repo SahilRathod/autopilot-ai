@@ -119,6 +119,28 @@ class InsightsTests(unittest.TestCase):
         self.assertIsNone(long["change_pp"])
         self.assertIsNone(long["experiment"])
 
+    def test_discovery_reads_public_metadata_only_and_preserves_search_order(self):
+        ids=["ownedvid001","videoooo002","private0003"]
+        data={"items":[{"id":{"videoId":i}} for i in ids]+[{"id":{"videoId":"not a valid ID"}}]}
+        details={"items":[
+            {"id":ids[1],"snippet":{"title":"Other creator"},"status":{"privacyStatus":"public"},"statistics":{"viewCount":"2900"}},
+            {"id":ids[2],"snippet":{"title":"Private fixture"},"status":{"privacyStatus":"private"}},
+            {"id":ids[0],"snippet":{"title":"First result","channelTitle":"Creator"},"status":{"privacyStatus":"public"}}
+        ]}
+        with patch.object(insights,"_get",side_effect=[data,details]) as fetch:
+            output=insights.discover(self.w,self.c," racing ",30)
+        self.assertEqual([r["id"] for r in output["results"]],ids[:2])
+        self.assertIsNone(output["results"][0]["views"])
+        self.assertEqual(output["results"][1]["views"],"2900")
+        self.assertEqual([call.args[1] for call in fetch.call_args_list],["search","videos"])
+        params=fetch.call_args_list[0].args[2]
+        self.assertEqual((params["q"],params["type"],params["order"],params["maxResults"]),("racing","video","viewCount",10))
+        self.assertIn("publishedAfter",params)
+        with patch.object(insights,"_get") as fetch:
+            with self.assertRaises(ValueError):
+                insights.discover(self.w,self.other,"racing")
+            fetch.assert_not_called()
+
     def test_http_insights_loopback_and_scope(self):
         from fastapi.testclient import TestClient
         from apps.api.main import app

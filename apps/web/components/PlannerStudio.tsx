@@ -3,7 +3,7 @@ import {FormEvent,useEffect,useState} from 'react';
 import {api,type Channel,type ProductionJob} from '../lib/api';
 import DraftContentEditor from './DraftContentEditor';
 type Asset={id:number;filename:string};
-type Task={id:number;topic:string;format:string;due_at:string;state:string;job_id:number|null;candidate_ids:number[];error:string|null};
+type Task={id:number;topic:string;format:string;due_at:string;state:string;job_id:number|null;candidate_ids:number[];error:string|null;reference:{video_id:string;source:"owned"|"licensed";rights_note:string}|null};
 type Content={draft_id:number;result:{title:string;hook:string;script:string;description:string;research_needed:string[]}};
 export default function PlannerStudio({workspaceId,channels,onReview}:{workspaceId:number;channels:Channel[];onReview:()=>void}){
   const [selected,setSelected]=useState<number|null>(channels[0]?.id??null);
@@ -55,6 +55,7 @@ export default function PlannerStudio({workspaceId,channels,onReview}:{workspace
     {tasks.map(t=>{const job=jobs.find(j=>j.id===t.job_id);return <div className="assembly-clip-row" key={t.id}><div style={{minWidth:0}}>
       <strong>{t.topic}</strong><p>{new Date(t.due_at).toLocaleString()} · {t.format} · {t.state}</p>{t.error&&<small>{t.error}</small>}
       {t.job_id!==null&&<p>Job #{t.job_id} · {job?.state??'refreshing'} · {t.candidate_ids.length} suggested clips</p>}
+      {t.reference&&<p><a href={'https://www.youtube.com/watch?v='+t.reference.video_id} target="_blank" rel="noreferrer">YouTube reference (not source footage)</a> · {t.reference.source==='owned'?'Owned recording':'Licensed file'}{t.reference.rights_note?' · '+t.reference.rights_note:''}</p>}
       {!!t.candidate_ids.length&&<p>Candidate IDs: {t.candidate_ids.join(', ')}. Preview in Media Studio.</p>}
       <div className="inline-form">
       {t.state==='pending'&&<button type="button" className="button outline" disabled={busy} onClick={()=>change(t,'cancel')}>Cancel</button>}

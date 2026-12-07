@@ -88,6 +88,31 @@ class OperatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             op.queue_recommended(self.w,self.c,task["id"])
 
+    def test_reference_requires_local_footage_and_recorded_rights(self):
+        ref={"video_id":"Racevid0001","source":"licensed","rights_confirmed":True,"rights_note":"Written permission and end credit"}
+        for value,asset in [(ref,None),(ref|{"rights_note":" "},self.asset),
+                            (ref|{"rights_confirmed":False},self.asset),
+                            (ref|{"video_id":"https://youtube.com/foo"},self.asset)]:
+            with self.subTest(ref=value,asset=asset), self.assertRaises(ValueError):
+                op.schedule(self.w,self.c,"Test topic","short",asset_id=asset,reference=value)
+        with self.assertRaises(ValueError):
+            op.schedule(self.other,self.other_c,"Other topic","short",asset_id=self.asset,reference=ref)
+        self.assertEqual(op.tasks(self.w,self.c),[])
+
+    def test_both_confirmed_source_types_schedule_editable_local_drafts(self):
+        base={"video_id":"Racevid0001","rights_confirmed":True}
+        for source,note in [("owned",""),("licensed","Creator permission and attribution")]:
+            task=op.schedule(self.w,self.c,f"{source} local edit","short",asset_id=self.asset,
+                    reference=base|{"source":source,"rights_note":note})
+            self.assertEqual(task["reference"],{"video_id":"Racevid0001","source":source,"rights_note":note})
+            with patch.object(op,"_suggest",return_value=[123]) as scout, patch.object(render_queue,"enqueue") as render:
+                row=op.run_once()
+            scout.assert_called_once();render.assert_not_called()
+            self.assertEqual(row["state"],"review")
+            self.assertEqual(row["candidate_ids"],[123])
+            draft=next(d for d in ai.drafts(self.w,self.c) if d["job_id"]==row["job_id"])
+            self.assertTrue(any("YouTube reference only" in x for x in draft["result"]["research_needed"]))
+
     def test_failure_has_no_duplicate_job_and_retry_works(self):
         task=self.schedule()
         with patch.object(ai,"offline",side_effect=RuntimeError("generation failure")):

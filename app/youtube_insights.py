@@ -165,3 +165,31 @@ def growth_review(w, c):
         reviews.append({"format":fmt,"previous":prev,"current":current,"change_pp":delta,
                         "experiment":"payoff_first" if delta is not None and delta<=-5 else None})
     return {"start_date":start.isoformat(),"end_date":end.isoformat(),"reviews":reviews}
+
+
+def discover(w, c, query, days=7):
+    """Read public metadata only; never read or fetch the reference media."""
+    if not isinstance(query,str) or not 2<=len(query.strip())<=100 or days not in (7,30):
+        raise ValueError("Enter a topic of 2–100 characters and choose 7 or 30 days")
+    _, access = _access(w,c)
+    cutoff=(datetime.now(timezone.utc)-timedelta(days=days)).isoformat(timespec="seconds")
+    matches=_items(_get(access,"search",{"part":"snippet","type":"video","q":query.strip(),
+                    "order":"viewCount","publishedAfter":cutoff,"maxResults":10}))
+    ids=list(dict.fromkeys(row.get("id",{}).get("videoId") for row in matches
+                           if isinstance(row.get("id"),dict) and isinstance(row["id"].get("videoId"),str)
+                           and re.fullmatch(r"[A-Za-z0-9_-]{11}",row["id"]["videoId"])))[:10]
+    results=[]
+    if ids:
+        details=_items(_get(access,"videos",{"part":"snippet,statistics,status","id":",".join(ids)}))
+        by_id={row["id"]:row for row in details if row.get("id") in ids
+               and row.get("status",{}).get("privacyStatus")=="public"}
+        for video in ids:
+            row=by_id.get(video)
+            if not row:
+                continue
+            s=row.get("snippet",{})
+            value=row.get("statistics",{}).get("viewCount")
+            results.append({"id":video,"title":s.get("title") or "Untitled",
+                "channel_title":s.get("channelTitle") or "Unknown channel","published_at":s.get("publishedAt"),
+                "views":value if isinstance(value,str) and value.isascii() and value.isdecimal() else None})
+    return {"results":results,"days":days,"order":"viewCount"}

@@ -1,5 +1,5 @@
 """Loopback account and explicit private upload API."""
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
@@ -121,6 +121,12 @@ def authorize_analytics(request: Request, w: int, c: int, body: ExplicitRequest)
 @router.get("/workspaces/{w}/channels/{c}/youtube/insights")
 def channel_insights(request: Request, w: int, c: int):
     return checked(request, insights.snapshot, w, c)
+
+
+@router.get("/workspaces/{w}/channels/{c}/youtube/insights/discover")
+def discover_videos(request: Request, w: int, c: int, q: str = Query(min_length=2,max_length=100),
+                    days: int = Query(default=7)):
+    return checked(request, insights.discover,w,c,q,days)
 
 
 @router.get("/workspaces/{w}/channels/{c}/youtube/insights/growth")

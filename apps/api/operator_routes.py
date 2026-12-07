@@ -1,9 +1,16 @@
 """Scheduled local operator API."""
 from typing import Literal
 from fastapi import APIRouter,HTTPException
-from pydantic import BaseModel,ConfigDict,Field
+from pydantic import BaseModel,ConfigDict,Field,StrictBool
 from app import production_operator as op
 router=APIRouter(prefix="/api/v1/workspaces/{w}/channels/{c}/operator",tags=["Content planner"])
+
+class Reference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    video_id: str = Field(pattern=r"^[A-Za-z0-9_-]{11}$")
+    source: Literal["owned","licensed"]
+    rights_confirmed: StrictBool
+    rights_note: str = Field(default="",max_length=500)
 
 class Schedule(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
@@ -15,6 +22,7 @@ class Schedule(BaseModel):
     scan_seconds: float=Field(default=120,ge=2,le=600,allow_inf_nan=False)
     profile: Literal["balanced","tactical","sandbox"]="balanced"
     experiment: Literal["payoff_first"] | None=None
+    reference: Reference | None=None
 
 def checked(fn,*args):
     try:
@@ -31,7 +39,8 @@ def tasks(w:int,c:int):
 @router.post("/tasks",status_code=201)
 def schedule(body:Schedule,w:int,c:int):
     return checked(op.schedule,w,c,body.topic,body.format,body.due_at,body.asset_id,
-                   body.clip_seconds,body.scan_seconds,body.profile,body.experiment)
+                   body.clip_seconds,body.scan_seconds,body.profile,body.experiment,
+                   body.reference.model_dump() if body.reference else None)
 
 @router.post("/tasks/{task}/cancel")
 def cancel(w:int,c:int,task:int):

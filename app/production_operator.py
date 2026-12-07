@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import re
 from datetime import datetime, timedelta, timezone
 
 from app import ai_director as ai, platform_core as core, media_intelligence as media
@@ -25,6 +26,8 @@ def initialize():
             error TEXT, attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
         if "experiment" not in {r["name"] for r in db.execute("PRAGMA table_info(operator_tasks)")}:
             db.execute("ALTER TABLE operator_tasks ADD COLUMN experiment TEXT")
+        if "reference_json" not in {r["name"] for r in db.execute("PRAGMA table_info(operator_tasks)")}:
+            db.execute("ALTER TABLE operator_tasks ADD COLUMN reference_json TEXT")
         db.execute("CREATE INDEX IF NOT EXISTS idx_operator_due ON operator_tasks(state,due_at,id)")
 
 
@@ -51,10 +54,29 @@ def _utc(value):
 def _public(row):
     result=dict(row)
     result["candidate_ids"]=json.loads(result.pop("candidate_ids_json"))
+    ref=result.pop("reference_json")
+    result["reference"]=json.loads(ref) if ref else None
     return result
 
 
-def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_seconds=120,profile="balanced",experiment=None):
+def _reference(ref,asset_id):
+    if ref is None:
+        return None
+    if not isinstance(ref,dict) or set(ref)!={"video_id","source","rights_confirmed","rights_note"}:
+        raise ValueError("Invalid reference and footage declaration")
+    if asset_id is None:
+        raise ValueError("Select registered local footage; a YouTube reference is not an editable source")
+    video,source,note=ref["video_id"],ref["source"],ref["rights_note"]
+    if not isinstance(video,str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}",video):
+        raise ValueError("Invalid YouTube reference ID")
+    if source not in ("owned","licensed") or ref["rights_confirmed"] is not True:
+        raise ValueError("Confirm rights to edit and publish the local footage")
+    if not isinstance(note,str) or len(note)>500 or (source=="licensed" and len(note.strip())<3):
+        raise ValueError("Licensed footage needs the license, permission or attribution reference")
+    return {"video_id":video,"source":source,"rights_note":note.strip()}
+
+
+def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_seconds=120,profile="balanced",experiment=None,reference=None):
     initialize()
     ai.channel(w,c)
     if not isinstance(topic,str) or not 3<=len(topic.strip())<=180 or fmt not in ("short","long"):
@@ -68,11 +90,13 @@ def schedule(w,c,topic,fmt,due_at=None,asset_id=None,clip_seconds=30,scan_second
         raise ValueError("Invalid scan or clip duration")
     if asset_id is not None:
         media.asset(w,c,asset_id)
+    reference=_reference(reference,asset_id)
     due=_utc(due_at)
     with core.connect() as db:
         cur=db.execute("""INSERT INTO operator_tasks(workspace_id,channel_id,topic,format,due_at,asset_id,
-            clip_seconds,scan_seconds,profile,experiment,state) VALUES(?,?,?,?,?,?,?,?,?,?,'pending')""",
-            (w,c,topic.strip(),fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment))
+            clip_seconds,scan_seconds,profile,experiment,reference_json,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')""",
+            (w,c,topic.strip(),fmt,due,asset_id,clip_seconds,scan_seconds,profile,experiment,
+             json.dumps(reference,ensure_ascii=False) if reference else None))
         return _public(db.execute("SELECT * FROM operator_tasks WHERE id=?",(cur.lastrowid,)).fetchone())
 
 
@@ -152,6 +176,12 @@ def _execute(row):
         pack["outline"][0]="Open on the payoff, then give the viewer the short setup"
         pack["script"]="EXPERIMENT: Open with your strongest original moment. Then explain the setup.\n"+pack["script"]
         pack["research_needed"].append("Verify that the proposed opening shows the payoff; audio and scene scores cannot identify it.")
+    if row["reference_json"]:
+        info=json.loads(row["reference_json"])
+        pack["research_needed"].append(
+            "YouTube reference only: https://www.youtube.com/watch?v="+info["video_id"]+". Use the registered local file.")
+        if info["source"]=="licensed":
+            pack["research_needed"].append("Verify the recorded license covers editing and posting; add required credit.")
     candidate_ids=_suggest(row)
     fingerprint=hashlib.sha256(f"operator:{task}:{w}:{c}".encode()).hexdigest()
     with core.connect() as db:
