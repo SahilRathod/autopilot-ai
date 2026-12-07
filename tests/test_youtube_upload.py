@@ -1,5 +1,6 @@
 """Private upload contract: no real Google credentials or network calls."""
 import json
+from datetime import datetime, timedelta, timezone
 import tempfile
 import unittest
 from pathlib import Path
@@ -158,6 +159,32 @@ class YouTubeUploadTests(unittest.TestCase):
         with patch.object(upload,"initiate") as initiate:
             self.assertIsNone(upload.run_once())
             initiate.assert_not_called()
+
+    def test_scheduled_private_upload_waits_and_runs_once_after_due(self):
+        self.authorize(True)
+        now = datetime(2026,12,7,12,0,tzinfo=timezone.utc)
+        with patch.object(upload,"_now",return_value=now), patch.object(assembly,"validate_output"):
+            row = upload.enqueue(self.w,self.c,self.job,"Scheduled","Description","20",False,True,
+                                 upload_at="2026-12-07T17:40:00+05:30")
+            self.assertEqual(row["upload_at"],"2026-12-07T12:10:00.000000+00:00")
+        with patch.object(upload,"_now",return_value=now), patch.object(upload,"_execute") as transfer:
+            self.assertIsNone(upload.run_once())
+            transfer.assert_not_called()
+            self.assertEqual(upload.tasks(self.w,self.c)[0]["attempts"],0)
+        with patch.object(upload,"_now",return_value=now+timedelta(minutes=10)), \
+             patch.object(upload,"_execute",side_effect=lambda row: upload._update(row["job_id"],state="uploaded")) as transfer:
+            self.assertEqual(upload.run_once()["state"],"uploaded")
+            self.assertIsNone(upload.run_once())
+            transfer.assert_called_once()
+
+    def test_invalid_schedule_is_rejected_without_queueing(self):
+        self.authorize(True)
+        now = datetime(2026,12,7,12,0,tzinfo=timezone.utc)
+        with patch.object(upload,"_now",return_value=now):
+            for due in ("no date","2026-12-07T13:00:00","2026-12-07T12:00:00Z","2028-01-01T00:00:00Z"):
+                with self.subTest(due=due), self.assertRaises(ValueError):
+                    upload.enqueue(self.w,self.c,self.job,"Scheduled","Description","20",False,True,upload_at=due)
+        self.assertEqual(upload.tasks(self.w,self.c),[])
 
     def test_google_protocol_uses_private_metadata_and_exact_content_range(self):
         self.authorize(True)

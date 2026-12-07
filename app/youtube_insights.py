@@ -110,3 +110,58 @@ def report(w, c):
     return {"start_date":start.isoformat(),"end_date":end.isoformat(),
             "fetched_at":datetime.now(timezone.utc).isoformat(),
             "metrics":{key:metrics.get(key) for key in REPORT_METRICS}}
+
+
+def growth_review(w, c):
+    """Two seven-day windows of reported metrics, kept separate by content type."""
+    from math import isfinite
+    link = yt._link(w,c)
+    if not link or not link["analytics_authorized"]:
+        raise ValueError("Authorize read-only YouTube Analytics first")
+    remote,access = _access(w,c)
+    if yt.read_channel(access)["id"] != remote:
+        raise ValueError("Linked channel identity could not be verified")
+    # Prefer a lag buffer to comparisons against partially reported recent days.
+    end = datetime.now(timezone.utc).date() - timedelta(days=3)
+    start = end - timedelta(days=13)
+    labels = {"SHORTS":"short","VIDEO_ON_DEMAND":"long"}
+    headers = ["day","creatorContentType","engagedViews","averageViewPercentage"]
+    data = yt._json(yt._request("GET","https://youtubeanalytics.googleapis.com/v2/reports",
+        headers={"Authorization":"Bearer "+access},
+        params={"ids":"channel==MINE","startDate":start.isoformat(),"endDate":end.isoformat(),
+                "dimensions":"day,creatorContentType","metrics":"engagedViews,averageViewPercentage",
+                "sort":"day,creatorContentType","maxResults":200}))
+    if [col.get("name") for col in data.get("columnHeaders",[])] != headers:
+        raise RuntimeError("Unexpected YouTube growth report columns")
+    groups = {fmt:[{},{}] for fmt in labels.values()}
+    for row in data.get("rows",[]):
+        if not isinstance(row,list) or len(row)!=4:
+            raise RuntimeError("Unexpected YouTube growth report row")
+        day,kind,count,pct = row
+        if not isinstance(kind,str) or kind not in labels:
+            continue
+        try:
+            offset = (datetime.fromisoformat(day).date()-start).days
+        except (ValueError,TypeError) as exc:
+            raise RuntimeError("Invalid day in YouTube growth report") from exc
+        if not 0<=offset<14:
+            continue
+        if isinstance(count,bool) or not isinstance(count,int) or count<=0 or isinstance(pct,bool) or not isinstance(pct,(float,int)) or not isfinite(pct) or pct<0:
+            continue
+        window = groups[labels[kind]][offset//7]
+        if day in window:
+            raise RuntimeError("Duplicate day in YouTube growth report")
+        window[day]=(count,pct)
+    def summarize(days):
+        n=sum(v for v,_ in days.values())
+        return {"engaged_views":n if days else None,"reported_days":len(days),
+                "average_view_percentage":round(sum(v*p for v,p in days.values())/n,1) if n else None}
+    reviews=[]
+    for fmt,(older,newer) in groups.items():
+        prev,current=summarize(older),summarize(newer)
+        # Sparse coverage is not treated as zero or a measured decline.
+        sufficient=all(s["reported_days"]==7 and (s["engaged_views"] or 0)>=100 for s in (prev,current))
+        delta=round(current["average_view_percentage"]-prev["average_view_percentage"],1) if sufficient else None
+        reviews.append({"format":fmt,"previous":prev,"current":current,"change_pp":delta,
+                        "experiment":"payoff_first" if delta is not None and delta<=-5 else None})
+    return {"start_date":start.isoformat(),"end_date":end.isoformat(),"reviews":reviews}
