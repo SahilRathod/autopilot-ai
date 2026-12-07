@@ -1,0 +1,4 @@
+**
+!hosted/
+!hosted/*.py
+!hosted/requirements.txt

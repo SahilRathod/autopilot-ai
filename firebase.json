@@ -1,0 +1,10 @@
+{
+  "firestore": {
+    "rules": "hosted/firestore.rules",
+    "indexes": "hosted/firestore.indexes.json"
+  },
+  "emulators": {
+    "firestore": {"port": 18080},
+    "ui": {"enabled": false}
+  }
+}

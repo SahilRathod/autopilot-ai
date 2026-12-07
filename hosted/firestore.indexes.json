@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "pilot_jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "owner", "order": "ASCENDING"},
+        {"fieldPath": "created", "order": "DESCENDING"}
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
