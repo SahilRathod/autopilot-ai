@@ -91,6 +91,9 @@ function ChannelRun({workspaceId,channel,selector,onYouTube,onPlanner}:{
   const render=current?renderFor(current):undefined;
   const transfer=current?uploadFor(current):undefined;
   const label=current?labelFor(current):'No runs yet';
+  const displayNotice=notice.startsWith('Render queued') && render?.state==='ready'
+    ? 'Video ready. Preview it before uploading.'
+    : notice.startsWith('Render queued') && label==='Render needs attention' ? '' : notice;
   const opened=review?.id===current?.id?review:null;
   const currentClip=opened?.clips[clipIndex];
   const rule=data?.rule;
@@ -141,7 +144,7 @@ function ChannelRun({workspaceId,channel,selector,onYouTube,onPlanner}:{
     {!data&&!loadError&&<p role="status" className={styles.feedback}>Loading channel activity…</p>}
     {loadError&&<div className={styles.feedback} role="alert">Could not refresh channel activity. <button className={styles.secondary} onClick={()=>void reload()}>Try again</button></div>}
     {actionError&&<p className={styles.feedback} role="alert">{actionError}</p>}
-    {notice&&<p className={styles.feedback} role="status">{notice}</p>}
+    {displayNotice&&<p className={styles.feedback} role="status">{displayNotice}</p>}
     {data&&tab==='setup'&&<section className={styles.setup} aria-labelledby="desk-setup">
       <div className={styles.setupIntro}><p className={styles.eyebrow}>Setup / {channel.name}</p><h2 id="desk-setup" tabIndex={-1} ref={setupTarget}>Give Autopilot its brief.</h2>
       <p>Add recordings you can publish, then choose what to make and how often. The local worker takes it from there; nothing goes to YouTube without a separate approval.</p>
@@ -199,7 +202,7 @@ function ChannelRun({workspaceId,channel,selector,onYouTube,onPlanner}:{
       </div>
       <aside className={styles.rail} aria-label="Schedule and permissions">
         <section><p className={styles.eyebrow}>Schedule</p><h2>{ruleState}</h2>
-          {rule&&<p>{rule.topic} · Every {rule.every_days} {rule.every_days===1?'day':'days'}{rule.enabled&&!overdue?' · Next check '+new Date(rule.next_due).toLocaleString():''}</p>}
+          {rule&&<p>{rule.topic} · Every {rule.every_days} {rule.every_days===1?'day':'days'}{rule.enabled&&!overdue?' · Next check '+new Date(rule.next_due).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}</p>}
           {overdue&&<p>Make sure the local worker is running. The time shown is when work becomes due, not a publish time.</p>}
           {!rule&&<p>No recurring jobs will start until you set a schedule.</p>}
           <button className={styles.secondary} onClick={editSetup}>{rule?'Manage schedule':'Open setup'}</button>
