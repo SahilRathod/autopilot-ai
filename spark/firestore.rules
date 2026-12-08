@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function access() {
+      return get(/databases/$(database)/documents/spark/access).data;
+    }
+    function owner() {
+      return request.auth != null && request.auth.uid == access().owner;
+    }
+    function worker() {
+      return request.auth != null && request.auth.uid == access().worker
+        && access().worker != access().owner;
+    }
+    function queued(data) {
+      return data.keys().hasOnly(['id', 'filename', 'state', 'queuedAt'])
+        && data.id is string && data.id.matches('[0-9a-f]{32}')
+        && data.filename is string && data.filename.matches('[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}[.]mp4')
+        && data.state == 'queued' && data.queuedAt == request.time;
+    }
+    function running(data) {
+      return data.diff(resource.data).affectedKeys().hasOnly(['state', 'claimedAt'])
+        && data.state == 'running' && data.claimedAt == request.time;
+    }
+    function finished(data) {
+      return data.diff(resource.data).affectedKeys().hasOnly(['state', 'finishedAt', 'error'])
+        && data.finishedAt == request.time
+        && ((data.state == 'ready' && !('error' in data))
+          || (data.state == 'failed' && data.error in ['missing', 'invalid', 'render']));
+    }
+    match /spark/current {
+      allow get: if owner() || worker();
+      allow create: if owner() && queued(request.resource.data);
+      allow update: if (
+        owner() && queued(request.resource.data) && resource.data.id != request.resource.data.id
+        && (resource.data.state in ['ready', 'failed']
+          || (resource.data.state == 'running'
+            && request.time >= resource.data.claimedAt + duration.value(10, 'm')))
+      ) || (
+        worker() && (
+          (resource.data.state == 'queued' && running(request.resource.data))
+          || (resource.data.state == 'running' && finished(request.resource.data))
+        )
+      );
+    }
+  }
+}

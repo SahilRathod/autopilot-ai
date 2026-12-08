@@ -4,6 +4,8 @@
 
 Local-first multi-channel AI drafting, media analysis, and **approved local MP4 draft assembly**. Still not an automatic speech transcription service or YouTube uploader.
 
+**Free web pilot:** [Firebase Spark dashboard + Windows render worker](SPARK_PILOT.md). No Blaze billing, cloud media storage, or YouTube publishing.
+
 ## V0.5.1 — Local render reliability
 - Durable assembly render tasks with a separate local worker and dashboard state polling.
 - Output stream/duration validation with FFprobe for queued assemblies.

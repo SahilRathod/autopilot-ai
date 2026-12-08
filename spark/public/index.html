@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Autopilot AI · Render Desk</title>
+  <link rel="stylesheet" href="/desk.css">
+  <script type="module" src="/desk.js"></script>
+</head>
+<body>
+  <header><div class="brand"><span aria-hidden="true">◈</span> Autopilot AI</div><span class="tag">SPARK EDITION</span></header>
+  <main>
+    <p class="eyebrow">CREATOR STUDIO / PRIVATE</p>
+    <h1>Render desk<span>.</span></h1>
+    <p class="intro">Queue a vertical gameplay draft from this browser. Your Windows worker does the editing and keeps the video on your laptop.</p>
+    <section id="signin" class="panel" aria-label="Owner sign-in">
+      <p id="session">Preparing Google sign-in…</p>
+      <button id="login" hidden>Sign in with Google</button>
+    </section>
+    <div id="desk" class="desk" hidden>
+      <section class="panel">
+        <p class="eyebrow">01 / REQUEST</p>
+        <h2>Queue a recording</h2>
+        <p>Copy an MP4 you own into <code>media/raw/spark</code> on Windows, then enter its filename.</p>
+        <form id="form">
+          <label for="filename">Recording filename</label>
+          <input id="filename" placeholder="match-highlights.mp4" maxlength="124" required spellcheck="false" autocomplete="off">
+          <label class="rights"><input id="rights" type="checkbox" required> I own this recording or have permission to edit it.</label>
+          <button id="queue" disabled>Queue private draft</button>
+        </form>
+      </section>
+      <section class="panel">
+        <p class="eyebrow">02 / LATEST REQUEST</p>
+        <div role="status">
+          <h2 id="state">Checking the queue…</h2>
+          <p id="detail"></p>
+          <code id="output" hidden></code>
+        </div>
+        <p class="quiet">If Windows is asleep or offline, your request waits. This dashboard does not upload to YouTube.</p>
+        <button class="secondary" id="logout">Sign out</button>
+      </section>
+    </div>
+    <p id="error" class="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>
