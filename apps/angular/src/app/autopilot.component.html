@@ -1,0 +1,152 @@
+<div class="studio-shell">
+  <a href="#autopilot-main" class="studio-skip" (click)="skipToMain($event)">Skip to content</a>
+  @if (mobileOpen()) {<button class="studio-backdrop" type="button" aria-label="Close navigation" (click)="closeNav()"></button>}
+  <aside id="autopilot-navigation" class="studio-nav" [class.is-open]="mobileOpen()">
+    <a routerLink="/dashboard" class="studio-brand"><span class="studio-mark" aria-hidden="true">A</span><span>Autopilot AI</span></a>
+    <div class="studio-nav-label">Creator workspace</div>
+    <nav aria-label="Main navigation">
+      @for (item of items; track item[0]) {
+        <a [routerLink]="['/',item[0]]" routerLinkActive="is-active" ariaCurrentWhenActive="page"><span class="autopilot-icon" aria-hidden="true">{{item[2]}}</span>{{item[1]}}</a>
+      }
+    </nav>
+    <div class="autopilot-local"><span aria-hidden="true"></span> {{cloudDemo?'Cloud demo':'Local preview'}}</div>
+  </aside>
+  <main class="studio-main" tabindex="-1" id="autopilot-main">
+    <header class="studio-header">
+      <button class="studio-mobile-button" type="button" aria-label="Toggle navigation" aria-controls="autopilot-navigation" [attr.aria-expanded]="mobileOpen()" (click)="sidebar.toggleMobileOpen()">☰</button>
+      @if(cloudDemo){<div class="autopilot-top-select"><strong>Creator workspace</strong></div><span class="studio-demo-tag">Cloud demo · No publishing</span>}@else{
+      <div class="autopilot-top-select">
+        <label><span>Workspace</span>
+          <select [ngModel]="workspace()" (ngModelChange)="changeWorkspace($event)" [disabled]="!workspaces().length" aria-label="Workspace">
+            @if(!workspaces().length){<option [ngValue]="null">No workspace</option>}
+            @for(w of workspaces();track w.id){<option [ngValue]="w.id">{{w.name}}</option>}
+          </select>
+        </label>
+        <label><span>Channel profile</span>
+          <select [ngModel]="channel()" (ngModelChange)="changeChannel($event)" [disabled]="!channels().length" aria-label="Channel profile">
+            @if(!channels().length){<option [ngValue]="null">No profile</option>}
+            @for(c of channels();track c.id){<option [ngValue]="c.id">{{c.name}}</option>}
+          </select>
+        </label>
+      </div>
+      <span class="studio-demo-tag">YouTube · Read only</span>}
+    </header>
+    <router-outlet />
+    @if(cloudDemo){<app-cloud-workspace [view]="view()" />}@else{
+    @if(error()){
+      <div class="autopilot-alert" role="alert"><strong>Couldn’t complete the request</strong><p>{{error()}}</p>
+        @if(data()){<p>You’re seeing the last successful snapshot for this channel.</p>}
+        @if(!link()){<button type="button" class="studio-button studio-button-quiet" (click)="reload()" [disabled]="busy()">Retry local connection</button>}
+      </div>
+    }
+    @if(message() && (view()==='dashboard'||view()==='youtube')){<p class="studio-notice" role="status">{{message()}}</p>}
+    @if(view()==='dashboard'||view()==='youtube'){
+      <div class="studio-heading"><div>
+        <div class="autopilot-kicker">Creator workspace / {{view()==='dashboard'?'Dashboard':'YouTube'}}</div>
+        <h1>{{view()==='dashboard'?'Channel dashboard':'YouTube connection'}}</h1>
+        <p>{{view()==='dashboard'?'Your channel overview and latest uploads.':'Choose your channel and sync read-only YouTube data.'}}</p>
+      </div>
+      @if(connected() && view()==='dashboard'){<button type="button" class="studio-button" (click)="refresh()" [disabled]="busy()">{{busy()?'Checking…':'Refresh YouTube data'}}</button>}
+      </div>
+      <div class="studio-grid">
+        @if(view()==='youtube'){
+          <section class="studio-card autopilot-full">
+            <h2>Connection controls</h2>
+            <p>Google handles consent in a separate tab. This app requests read-only access to YouTube channel data.</p>
+            @if(!channel()&&!busy()){<a class="autopilot-text-link" routerLink="/channels">Add or select a channel profile</a>}
+            @else if(link()&&!link()?.windows_supported){<p>Open this build on Windows to connect.</p>}
+            @else if(link()&&!link()?.configured){<p>Set up the Google Desktop OAuth client on Windows to enable the Connect YouTube button.</p>}
+            <div class="autopilot-actions">
+              @if(!authorization()&&!connected()&&link()?.configured&&link()?.windows_supported){
+                <button type="button" class="studio-button" (click)="startConnect()" [disabled]="busy()">Connect YouTube</button>
+              }
+              @if(authorization()){<a class="studio-button" [href]="authorization()" target="_blank" rel="noopener noreferrer">Continue with Google ↗</a>}
+              @if(channel()){<button type="button" class="studio-button" [class.studio-button-quiet]="!connected()" (click)="refresh()" [disabled]="busy()">{{connected()?'Refresh YouTube data':'Check connection'}}</button>}
+              @if(connected()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink()" [disabled]="busy()">Disconnect</button>}
+              @if(forgetOffer()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink(true)" [disabled]="busy()">Remove local link only</button>}
+            </div>
+            @if(authorization()){<p>After consent, return here and choose <strong>Check connection</strong>. If you cancel, you can start again.</p>}
+          </section>
+        }
+        <section class="studio-card span4" aria-label="Connection status">
+          <div class="autopilot-section-label">Connection</div>
+          @if(connected()){
+            <h2>{{link()?.channel?.title || 'YouTube channel linked'}}</h2>
+            @if(link()?.channel;as ch){
+              @if(channelLink(ch.id);as url){<a class="autopilot-text-link" [href]="url" target="_blank" rel="noopener noreferrer">Open channel on YouTube ↗</a>}
+            }
+            <div class="autopilot-status"><span class="studio-chip green">Linked</span><span>Read-only in this app</span></div>
+            <p>Last successful sync: {{data() ? (data()?.fetched_at | date:'medium') : 'Not yet in this session'}}</p>
+          } @else {
+            <h2>{{busy()?'Checking connection…':'Not connected'}}</h2>
+            @if(!channel()){<p>Set up or select a local channel profile first.</p><a class="autopilot-text-link" routerLink="/channels">Open Channels →</a>}
+            @else if(link()&&!link()?.windows_supported){<p>Google authorization is available on your Windows laptop.</p>}
+            @else if(link()&&!link()?.configured){<p>The Google Desktop OAuth client is not configured on this laptop. See the setup guide.</p>}
+            @else if(link()){<p>Use your Google account to consent to YouTube read-only access.</p>}
+          }
+          @if(view()==='dashboard'){<a class="studio-button" routerLink="/youtube">Open YouTube</a>}
+        </section>
+        <section class="studio-card span8" aria-label="YouTube channel metrics">
+          <div class="autopilot-section-label">Source: YouTube Data API</div><h2>Channel totals</h2>
+          <div class="studio-metrics autopilot-metrics">
+            <div><span class="metric-icon purple" aria-hidden="true">S</span><div><small>Subscribers</small><strong>{{number(data()?.channel?.subscribers)}}</strong></div></div>
+            <div><span class="metric-icon green" aria-hidden="true">V</span><div><small>Channel views</small><strong>{{number(data()?.channel?.views)}}</strong></div></div>
+            <div><span class="metric-icon blue" aria-hidden="true">P</span><div><small>Public videos</small><strong>{{number(data()?.channel?.public_videos)}}</strong></div></div>
+          </div>
+          @if(!data()){<p>{{connected()?'Refresh to fetch current totals. No sample values are shown.':'Connect a channel to see totals.'}}</p>}
+          @else{<p>Totals come from YouTube. A dash means YouTube did not supply the value.</p>}
+        </section>
+        <section class="studio-card studio-table-card autopilot-full">
+          <h2>Latest uploads</h2>
+          @if(data();as d){
+            @if(d.videos.length){
+              <div class="studio-table-wrap" tabindex="0" role="region" aria-label="Recent YouTube videos">
+                <table><thead><tr><th scope="col">Video</th><th scope="col">Published</th><th scope="col">Visibility</th><th scope="col">Views</th><th scope="col">Likes</th><th scope="col">Comments</th></tr></thead>
+                <tbody>
+                @for(v of d.videos;track v.id){<tr>
+                  <th scope="row">@if(videoLink(v.id);as url){<a [href]="url" target="_blank" rel="noopener noreferrer">{{v.title}} ↗</a>}@else { {{v.title}} }</th>
+                  <td>{{v.published_at?(v.published_at|date:'mediumDate'):'—'}}</td><td>{{v.privacy||'—'}}</td><td>{{number(v.views)}}</td><td>{{number(v.likes)}}</td><td>{{number(v.comments)}}</td>
+                </tr>}
+                </tbody></table>
+              </div>
+              @if(d.more_uploads){<p class="autopilot-empty">Showing recent uploads only.</p>}
+            }@else{<p class="autopilot-empty">YouTube returned no recent uploads for this channel.</p>}
+          }@else{<p class="autopilot-empty">{{busy()?'Checking the local connection…':'No snapshot yet. Connect and refresh to show your videos.'}}</p>}
+        </section>
+      </div>
+    }@else if(view()==='channels'){
+      <div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Channels</div><h1>Channels</h1><p>Set up a local profile, then link it to YouTube.</p></div></div>
+      <div class="studio-grid">
+        <section class="studio-card span6">
+          <h2>{{workspace()?'Add a channel profile':'Create a local workspace'}}</h2>
+          <p>This saves a profile on this computer. It does not create a YouTube channel.</p>
+          @if(!workspace()){
+            <form (ngSubmit)="createWorkspace()">
+              <label class="studio-field">Workspace name<input name="name" [(ngModel)]="setupName" maxlength="100" required /></label>
+              <button type="submit" class="studio-button" [disabled]="busy()||!setupName.trim()">Create workspace</button>
+            </form>
+          }@else{
+            <form (ngSubmit)="createProfile()">
+              <label class="studio-field">Profile name<input name="profile" [(ngModel)]="profileName" maxlength="100" required /></label>
+              <label class="studio-field">Content niche<input name="niche" [(ngModel)]="niche" maxlength="80" required /></label>
+              <button type="submit" class="studio-button" [disabled]="busy()||!profileName.trim()||!niche.trim()">Add local profile</button>
+            </form>
+            @if(channel()){<a routerLink="/youtube" class="autopilot-text-link">Connect selected profile →</a>}
+          }
+        </section>
+        <section class="studio-card span6">
+          <h2>Create a YouTube channel</h2><p>Start with YouTube’s official guide. Finish creation in YouTube, then return to Autopilot to link the channel.</p>
+          <a class="studio-button studio-button-quiet" href="https://support.google.com/youtube/answer/1646861" target="_blank" rel="noopener noreferrer">Open YouTube’s guide ↗</a>
+        </section>
+      </div>
+    }@else if(milestones[view()];as m){
+      <div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Roadmap</div><h1>{{m.title}}</h1><p>{{m.body}}</p></div><span class="studio-chip amber">Planned · not active</span></div>
+      <section class="studio-card autopilot-roadmap"><h2>What’s planned</h2>
+        <ul class="studio-list">@for(step of m.list;track step){<li><span class="metric-icon purple" aria-hidden="true">·</span>{{step}}</li>}</ul>
+        <a class="studio-button studio-button-quiet" routerLink="/youtube">Back to YouTube setup</a>
+      </section>
+    }
+    }
+    <footer class="studio-footer"><span>Autopilot AI · {{cloudDemo?'Cloud demo':'Local preview'}}</span><span>No uploads or publishing in this milestone</span></footer>
+  </main>
+</div>

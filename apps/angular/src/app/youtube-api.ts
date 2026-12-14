@@ -1,0 +1,61 @@
+import { Injectable } from '@angular/core';
+
+export interface Profile { id:number; name:string }
+export type Count = number | string | null;
+export interface LinkStatus {
+  configured:boolean; windows_supported:boolean; connected:boolean; analytics_authorized:boolean;
+  channel: null | { id:string; title:string; subscriber_count:Count; video_count:Count; view_count:Count };
+}
+export interface Video { id:string; title:string; published_at:string|null; privacy:string|null; views:Count; likes:Count; comments:Count }
+export interface Snapshot {
+  fetched_at:string; channel:{id:string; title:string; subscribers:Count; views:Count; public_videos:Count};
+  videos:Video[]; more_uploads:boolean;
+}
+export type Transport = typeof fetch;
+const scope=(w:number,c:number)=>'/workspaces/'+w+'/channels/'+c+'/youtube';
+export class YouTubeError extends Error {
+  constructor(message:string,readonly status:number){super(message);}
+}
+export function client(transport:Transport = fetch) {
+  async function req<T>(path:string, body?:object):Promise<T> {
+    let response:Response;
+    try {
+      response=await transport('/api/v1'+path, {
+        method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(35000),
+        ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+      });
+    } catch { throw new YouTubeError('The local Autopilot API did not respond. Check that it is running and try again.',0); }
+    if(!response.ok){
+      const detail=await response.json().catch(()=>null);
+      throw new YouTubeError(typeof detail?.detail==='string'?detail.detail:'Autopilot API request failed.',response.status);
+    }
+    try { return await response.json() as T; }
+    catch { throw new YouTubeError('The local API returned an unexpected response.',response.status); }
+  }
+  return {
+    workspaces:()=>req<Profile[]>('/workspaces'),
+    channels:(w:number)=>req<Profile[]>('/workspaces/'+w+'/channels'),
+    newWorkspace:(name:string)=>req<Profile>('/workspaces',{name}),
+    newProfile:(w:number,name:string,niche:string)=>req<Profile>('/workspaces/'+w+'/channels',{name,niche,language:'Hinglish'}),
+    status:(w:number,c:number)=>req<LinkStatus>(scope(w,c)),
+    snapshot:(w:number,c:number)=>req<Snapshot>(scope(w,c)+'/insights'),
+    connect:(w:number,c:number)=>req<{authorization_url:string;expires_in:number}>(scope(w,c)+'/connect',{}),
+    disconnect:(w:number,c:number)=>req<object>(scope(w,c)+'/disconnect',{}),
+    forget:(w:number,c:number)=>req<object>(scope(w,c)+'/forget',{}),
+  };
+}
+export function consentUrl(value:string):string {
+  const url=new URL(value);
+  const scopes=url.searchParams.get('scope')?.trim().split(/\s+/);
+  if(url.protocol!=='https:'||url.host!=='accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth'||url.username||url.password||
+    scopes?.length!==1|| scopes[0]!=='https://www.googleapis.com/auth/youtube.readonly'){
+    throw new Error('Unexpected Google authorization link. No permissions requested.');
+  }
+  return url.href;
+}
+export function metric(v:Count|undefined):string {
+  if(v===null||v===undefined||String(v).trim()===''||!Number.isFinite(Number(v))) return '—';
+  return new Intl.NumberFormat('en-IN').format(Number(v));
+}
+@Injectable({providedIn:'root'})
+export class YouTubeApi { readonly api = client(); }

@@ -1,0 +1,126 @@
+<div class="studio-notice cloud-notice"><strong>Cloud demo</strong><span>Sample data only. Your drafts stay in this browser. Nothing goes to YouTube.</span></div>
+@switch(view()){
+@case('studio'){
+<div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Studio</div><h1>Studio</h1><p>Work on a clip, write an outline, or use a YouTube reference to plan original content.</p></div><button class="studio-button studio-button-quiet" type="button" (click)="reset()">New draft</button></div>
+<div class="studio-grid">
+<section class="studio-card span8">
+  <h2>Create a draft</h2>
+  <div class="autopilot-actions cloud-controls" aria-label="Creation method">
+  <button type="button" class="studio-button" [class.studio-button-quiet]="path()!=='manual'" [attr.aria-pressed]="path()==='manual'" (click)="path.set('manual')">Manual editor</button>
+  <button type="button" class="studio-button" [class.studio-button-quiet]="path()!=='script'" [attr.aria-pressed]="path()==='script'" (click)="path.set('script')">Script outline</button>
+  <button type="button" class="studio-button" [class.studio-button-quiet]="path()!=='reference'" [attr.aria-pressed]="path()==='reference'" (click)="path.set('reference')">YouTube references</button>
+  </div>
+  <label class="studio-field">Draft title <input [ngModel]="active().title" (ngModelChange)="update({title:$event})" maxlength="120" placeholder="e.g. One corner, three racing lines"></label>
+  <label class="studio-field">Format<select [ngModel]="active().format" (ngModelChange)="update({format:$event})"><option>Short</option><option>Long-form</option></select></label>
+  @switch(path()){
+    @case('manual'){<app-demo-trimmer />}
+    @case('script'){
+      <label class="studio-field">Topic<input [(ngModel)]="topic" maxlength="100" placeholder="e.g. Rally build on a budget"></label>
+      <button class="studio-button studio-button-quiet" type="button" (click)="makeOutline()" [disabled]="!topic.trim()">Draft an outline</button>
+      <label class="studio-field">Editable outline<textarea rows="6" maxlength="5000" [ngModel]="active().script" (ngModelChange)="update({script:$event})"></textarea></label>
+      <p>Uses local templates. Generative AI video is not enabled in this preview.</p>
+    }
+    @case('reference'){
+      <label class="studio-field">YouTube watch or Shorts URL<input type="url" [ngModel]="active().reference" (ngModelChange)="update({reference:$event})" maxlength="300"></label>
+      @if(referenceUrl(active().reference);as url){<a href="{{url}}" target="_blank" rel="noopener noreferrer" class="autopilot-text-link">Open reference on YouTube</a>}
+      @else if(active().reference){<p>Enter a valid HTTPS YouTube video URL.</p>}
+      <p>Reference links are for research. Downloading or clipping another channel’s video is not available here. Bring a file you’re authorized to edit.</p>
+      <p><strong>Sample research prompts:</strong> last-lap comebacks, budget rally builds, and corner comparisons. These aren’t live trends.</p>
+    }
+  }
+</section>
+<section class="studio-card span4 cloud-rights">
+  <h2>Copyright Check</h2>
+  <p>Checks the rights details you enter, not the media itself. It does not run YouTube Checks or detect Content ID claims.</p>
+  @for(asset of ['footage','audio'];track asset){
+    @let kind = asset==='footage'?'footage':'audio';
+    <fieldset><legend>{{asset==='footage'?'Footage':'Audio'}}</legend>
+      <label class="studio-field"><span>{{asset==='footage'?'Footage':'Audio'}} rights</span>
+        <select [ngModel]="active()[kind].basis" (ngModelChange)="editRights(kind,{basis:$event})">
+          <option value="">Choose rights</option><option value="owned">I own it</option><option value="licensed">I have permission</option><option value="generated">Generated with usage rights</option><option value="reference-only">Reference only</option>
+          @if(kind==='audio'){<option value="none">No audio in this draft</option>}
+        </select>
+      </label>
+      @if(['owned','licensed','generated'].includes(active()[kind].basis)){
+        <label class="studio-field">{{asset==='footage'?'Footage':'Audio'}} source<input maxlength="180" [ngModel]="active()[kind].source" (ngModelChange)="editRights(kind,{source:$event})" placeholder="Describe the source"></label>
+        @if(active()[kind].basis==='licensed'){
+          <label class="studio-field">Permission or license<input maxlength="220" [ngModel]="active()[kind].evidence" (ngModelChange)="editRights(kind,{evidence:$event})" placeholder="e.g. License name and terms"></label>
+        }
+        <label class="studio-field">Required credit, if any<input maxlength="180" [ngModel]="active()[kind].attribution" (ngModelChange)="editRights(kind,{attribution:$event})"></label>
+      }
+    </fieldset>
+  }
+  <div class="autopilot-actions cloud-controls"><button type="button" class="studio-button studio-button-quiet" (click)="check()">Check rights details</button></div>
+  <label class="studio-field">Plan date and time <input type="datetime-local" [ngModel]="active().scheduleAt" (ngModelChange)="update({scheduleAt:$event})"></label>
+  <p>Browser time zone: {{zone}}. Planning does not upload a video.</p>
+  <div class="autopilot-actions cloud-controls"><button type="button" class="studio-button" (click)="plan()">Save to schedule</button><button type="button" class="studio-button studio-button-quiet" (click)="save()">Save draft only</button></div>
+</section>
+</div>
+}
+@case('scheduler'){
+<div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Scheduler</div><h1>Upload planner</h1><p>Manage your local plan. No video will publish at the planned time.</p></div><a class="studio-button" routerLink="/studio" (click)="reset()">New draft</a></div>
+<div class="cloud-board">
+@for(col of columns;track col.id){
+<section class="studio-card" [attr.aria-label]="col.label"><div class="cloud-column-heading"><h2>{{col.label}}</h2><span class="studio-chip purple">{{board()[col.id].length}}</span></div>
+@for(d of board()[col.id];track d.id){
+<article class="cloud-board-item"><h3>{{d.title}}</h3><p>{{d.format}} @if(d.planned){· {{d.planned|date:'medium'}}}</p>
+<div class="autopilot-actions"><a class="studio-button studio-button-quiet" routerLink="/studio" (click)="open(d)" [attr.aria-label]="'Edit '+d.title">Edit draft</a>@if(d.planned){<button type="button" class="studio-button studio-button-quiet" (click)="unschedule(d)" [attr.aria-label]="'Remove plan for '+d.title">Remove plan</button>}</div>
+</article>
+}@empty{<p>No items yet.</p>}
+</section>
+}
+</div>
+<p class="cloud-zone">Dates are shown in {{zone}}.</p>
+}
+@case('reports'){
+<div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Reports</div><h1>Reports & growth</h1><p>Compare formats using sample gaming videos.</p></div><label class="studio-field">Video format<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option>All</option><option>Short</option><option>Long-form</option></select></label></div>
+<div class="studio-grid">
+<section class="studio-card span6"><div class="autopilot-section-label">Sample views</div><h2>{{totals().views | number}}</h2><p>Total across visible sample videos.</p></section>
+<section class="studio-card span6"><div class="autopilot-section-label">Sample watch time</div><h2>{{totals().minutes | number}} min</h2><p>Total across visible sample videos.</p></section>
+<section class="studio-card autopilot-full"><h2>Sample video performance</h2>
+<div class="studio-table-wrap" tabindex="0" role="region" aria-label="Sample video performance"><table><thead><tr><th>Video</th><th>Format</th><th>Views</th><th>Watch time</th></tr></thead>
+<tbody>@for(v of filtered();track v.title){<tr><th scope="row">{{v.title}}</th><td>{{v.format}}</td><td>{{v.views|number}}</td><td>{{v.minutes|number}} min</td></tr>}</tbody></table></div>
+</section>
+<section class="studio-card autopilot-full"><h2>What to test next</h2><p>The sample Shorts reached more viewers, but the sample long videos generated more watch time. Try a Short that shows the payoff early, then use a longer breakdown to explain how you did it. This is an example workflow, not a finding about your channel.</p><a class="autopilot-text-link" routerLink="/studio">Open Studio</a></section>
+</div>
+}
+@case('channels'){
+<div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Channels</div><h1>Channels</h1><p>See how channel setup and creation fit together.</p></div></div>
+<div class="studio-grid">
+<section class="studio-card span6"><h2>Sample Gaming</h2><p>Example channel profile · Gaming · Hinglish · Shorts and long-form</p><a class="studio-button studio-button-quiet" routerLink="/youtube">View connection status</a></section>
+<section class="studio-card span6"><h2>Create a YouTube channel</h2><p>Create the channel on YouTube. Then return to Autopilot to link it on Windows.</p><a class="studio-button studio-button-quiet" href="https://support.google.com/youtube/answer/1646861" target="_blank" rel="noopener noreferrer">Open YouTube’s guide</a></section>
+</div>
+}
+@case('youtube'){
+<div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / YouTube</div><h1>YouTube connection</h1><p>No Google account is connected to this cloud preview.</p></div></div>
+<div class="studio-grid">
+<section class="studio-card span6"><h2>Cloud demo</h2><p>This preview uses fictional channel data. It cannot read, change or publish to your channel.</p><a class="studio-button" routerLink="/reports">Explore sample reports</a></section>
+<section class="studio-card span6" cdkAccordionItem #setup="cdkAccordionItem">
+  <div class="autopilot-section-label">Windows app · Read-only</div>
+  <h2>Connect YouTube on Windows</h2>
+  <p>Real channel linking is only available in the local Windows build, not in this cloud demo.</p>
+  <button type="button" class="studio-button" id="windows-setup-toggle" aria-controls="windows-setup-steps" [attr.aria-expanded]="setup.expanded" (click)="setup.toggle()">{{setup.expanded?'Hide Windows setup':'Show Windows setup'}}</button>
+  <div id="windows-setup-steps" [hidden]="!setup.expanded" role="region" aria-labelledby="windows-setup-toggle">
+    <ol class="cloud-setup-steps">
+      <li>Open the Autopilot Angular app on your Windows laptop.</li>
+      <li>Go to <strong>YouTube</strong> and select your channel profile. If there isn’t one, add it in <strong>Channels</strong> first.</li>
+      <li>With Google OAuth set up, select <strong>Connect YouTube</strong>. Continue with Google, then return and select <strong>Check connection</strong>.</li>
+      <li>If your channel is already linked, select <strong>Refresh YouTube data</strong> instead.</li>
+    </ol>
+  </div>
+</section>
+</div>
+}
+@default {
+<div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Dashboard</div><h1>Channel dashboard</h1><p>Draft, review and plan your next gaming video in one workspace.</p></div><a class="studio-button" routerLink="/studio">Open Studio</a></div>
+<div class="studio-grid">
+<section class="studio-card span8 cloud-overview"><span class="studio-chip purple">Sample Gaming</span><h2>From idea to upload plan</h2><p>Start with footage you can use, record the rights, then plan a date. The cloud demo never uploads.</p>
+<ol class="cloud-steps"><li>Build a draft</li><li>Check usage rights</li><li>Plan a date</li></ol><a class="studio-button" routerLink="/studio">Start a draft</a></section>
+<section class="studio-card span4"><div class="autopilot-section-label">Your browser</div><h2>Production overview</h2><ul class="cloud-summary"><li>Drafts <strong>{{drafts().length}}</strong></li><li>Ready to plan <strong>{{board().review.length}}</strong></li><li>Planned locally <strong>{{board().planned.length}}</strong></li></ul><a class="autopilot-text-link" routerLink="/scheduler">View upload planner</a></section>
+<section class="studio-card span6"><h2>What’s working?</h2><p>Switch between sample Shorts and long-form videos to compare views and watch time.</p><a class="autopilot-text-link" routerLink="/reports">Explore reports</a></section>
+<section class="studio-card span6"><h2>YouTube connection</h2><p>Want to link your real channel? The connection runs on Windows.</p><a class="autopilot-text-link" routerLink="/youtube">See how to connect YouTube</a></section>
+</div>
+}
+}
+@if(errors().length){<div class="autopilot-alert cloud-outcome" role="alert"><strong>Fix these details first</strong><ul>@for(error of errors();track error){<li>{{error}}</li>}</ul></div>}
+@if (note()){<p class="studio-notice cloud-outcome" role="status">{{note()}} @if(view()==='studio'){<a routerLink="/scheduler" class="autopilot-text-link">View upload planner</a>}</p>}
