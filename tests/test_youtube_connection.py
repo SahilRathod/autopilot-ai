@@ -100,6 +100,34 @@ class YouTubeConnectionTests(unittest.TestCase):
                 yt.finish("random", "code")
             exchange.assert_not_called()
 
+    def test_read_only_analytics_does_not_overwrite_new_write_grant(self):
+        self.link()
+        task = yt.begin(self.w, self.c, analytics=True, read_only=True)
+        state = parse_qs(urlsplit(task["authorization_url"]).query)["state"][0]
+        with core.connect() as db:
+            db.execute("UPDATE youtube_links SET upload_authorized=1 WHERE local_channel_id=?", (self.c,))
+        with patch.object(yt, "exchange_code") as exchange:
+            with self.assertRaisesRegex(ValueError, "Local connection changed"):
+                yt.finish(state, "code")
+            exchange.assert_not_called()
+        self.assertTrue(yt.status(self.w, self.c)["upload_authorized"])
+
+    def test_read_only_analytics_accepts_only_requested_permissions(self):
+        self.link()
+        scope = f"{yt.READ_SCOPE} {yt.ANALYTICS_SCOPE}"
+        for granted in (f"{scope} {yt.UPLOAD_SCOPE}", scope):
+            task = yt.begin(self.w, self.c, analytics=True, read_only=True)
+            state = parse_qs(urlsplit(task["authorization_url"]).query)["state"][0]
+            with patch.object(yt, "exchange_code", return_value=self.token() | {"scope": granted}), \
+                 patch.object(yt, "read_channel", return_value=self.channel()):
+                if granted != scope:
+                    with self.assertRaisesRegex(ValueError, "unexpected permissions"):
+                        yt.finish(state, "code")
+                    self.assertFalse(yt.status(self.w, self.c)["analytics_authorized"])
+                else:
+                    self.assertTrue(yt.finish(state, "code")["analytics_authorized"])
+                    self.assertFalse(yt.status(self.w, self.c)["upload_authorized"])
+
     def test_revocation_failure_keeps_link_for_retry(self):
         self.link()
         with patch.object(yt, "revoke_token", side_effect=RuntimeError("offline")):

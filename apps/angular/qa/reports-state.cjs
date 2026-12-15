@@ -1,0 +1,70 @@
+// Exercise the dashboard controller with an offline YouTube API; this is not browser QA.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const ts = require('typescript');
+
+(async()=>{
+  await import('@angular/compiler');
+  const {createEnvironmentInjector,runInInjectionContext}=await import('@angular/core');
+  const {ActivatedRoute,Router}=await import('@angular/router');
+  const {BehaviorSubject,Subject}=await import('rxjs');
+  const names=[];
+  const transpile=(source,name)=>{
+    const fixturePath=path.join(__dirname,'.reports-'+process.pid+'-'+name+'.mjs');
+    const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,experimentalDecorators:true}});
+    fs.writeFileSync(fixturePath,outputText,{flag:'wx'});
+    names.push(fixturePath);
+    return fixturePath;
+  };
+  const read=name=>fs.readFileSync(path.join(__dirname,'../src/app',name+'.ts'),'utf8');
+  let injector;
+  try {
+    const apiFile=transpile(read('youtube-api'),'api');
+    const source=read('autopilot.component')
+      .replace("import { CloudWorkspaceComponent } from './cloud-workspace.component';",'class CloudWorkspaceComponent {}')
+      .replace("import { cloudDemo } from './demo-mode';",'const cloudDemo = true;')
+      .replace("import { SidebarService } from './core/services/sidebar.service';",'export class SidebarService {}')
+      .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
+    const {AutopilotComponent,SidebarService}=await import(pathToFileURL(transpile(source,'component')));
+    const {YouTubeApi}=await import(pathToFileURL(apiFile));
+    let pending,mode='data',remote='fixture';
+    const status=()=>({connected:true,analytics_authorized:true,channel:{id:remote}});
+    const api={
+      status:async()=>status(),
+      report:async()=> {
+        if(mode==='pending')return new Promise(resolve=>{pending=resolve;});
+        if(mode==='error')throw new Error('Fixture provider unavailable');
+        return {channel_id:mode==='wrong'?'other':remote,metrics:mode==='empty'?{}:{views:0}};
+      }
+    };
+    injector=createEnvironmentInjector([
+      {provide:Router,useValue:{events:new Subject()}},
+      {provide:ActivatedRoute,useValue:{}},
+      {provide:SidebarService,useValue:{isMobileOpen$:new BehaviorSubject(false)}},
+      {provide:YouTubeApi,useValue:{api}}
+    ]);
+    const ui=runInInjectionContext(injector,()=>new AutopilotComponent());
+    const tick=()=>new Promise(resolve=>setImmediate(resolve));
+    ui.workspace.set(7);
+    ui.changeChannel(9);await tick();
+    ui.loadReport();await tick();
+    assert.equal(ui.report().metrics.views,0);assert.ok(ui.hasReportMetrics());
+    mode='empty';ui.loadReport();await tick();
+    assert.ok(ui.report());assert.equal(ui.hasReportMetrics(),false);
+    mode='wrong';ui.loadReport();await tick();
+    assert.equal(ui.report(),null);assert.match(ui.error(),/different channel/);
+    mode='error';ui.loadReport();await tick();
+    assert.equal(ui.report(),null);assert.match(ui.error(),/provider unavailable/);
+    mode='pending';ui.loadReport();await tick();
+    remote='new-profile';ui.changeChannel(10);await tick();
+    pending({channel_id:'fixture',metrics:{views:123}});await tick();
+    assert.equal(ui.report(),null);assert.equal(ui.link().channel.id,'new-profile');
+    assert.equal(ui.busy(),false);
+    console.log('PASS: Reports controller handles true zero, empty data, wrong channel, provider failure and stale profile responses.');
+  }finally{
+    injector?.destroy();
+    for(const file of names)fs.unlinkSync(file);
+  }
+})().catch(e=>{console.error(e);process.exitCode=1;});

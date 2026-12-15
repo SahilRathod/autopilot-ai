@@ -11,8 +11,23 @@ from starlette.staticfiles import StaticFiles
 from app import platform_core, youtube_connection
 from apps.api import main, youtube_routes
 
+
+def begin_read_only(w, c, analytics):
+    return youtube_connection.begin(w, c, analytics=analytics, read_only=True)
+
+
+def connect(request: Request, w: int, c: int, body: youtube_routes.ExplicitRequest):
+    return youtube_routes.checked(request, begin_read_only, w, c, False)
+
+
+def authorize_analytics(request: Request, w: int, c: int, body: youtube_routes.ExplicitRequest):
+    return youtube_routes.checked(request, begin_read_only, w, c, True)
+
+
 BUILD = Path(__file__).resolve().parents[1] / "angular" / "dist" / "ng-tailadmin" / "browser"
 UI_ROUTES = {"", "dashboard", "youtube", "channels", "studio", "reports", "scheduler"}
+
+
 @asynccontextmanager
 async def lifespan(_app):
     platform_core.initialize()
@@ -31,7 +46,9 @@ for path, endpoint, method in (
     (BASE + "/workspaces/{workspace_id}/channels", main.create_channel, "POST"),
     (YOUTUBE, youtube_routes.status, "GET"),
     (YOUTUBE + "/insights", youtube_routes.channel_insights, "GET"),
-    (YOUTUBE + "/connect", youtube_routes.connect, "POST"),
+    (YOUTUBE + "/insights/report", youtube_routes.analytics_report, "GET"),
+    (YOUTUBE + "/authorize-analytics", authorize_analytics, "POST"),
+    (YOUTUBE + "/connect", connect, "POST"),
     (YOUTUBE + "/disconnect", youtube_routes.disconnect, "POST"),
     (YOUTUBE + "/forget", youtube_routes.forget, "POST"),
     (BASE + "/youtube/callback", youtube_routes.callback, "GET"),

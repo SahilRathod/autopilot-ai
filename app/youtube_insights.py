@@ -107,7 +107,7 @@ def report(w, c):
     if len(rows)>1 or (rows and len(rows[0])!=len(columns)):
         raise RuntimeError("Unexpected YouTube Analytics report shape")
     metrics = dict(zip(columns, rows[0])) if rows else {}
-    return {"start_date":start.isoformat(),"end_date":end.isoformat(),
+    return {"channel_id":remote,"start_date":start.isoformat(),"end_date":end.isoformat(),
             "fetched_at":datetime.now(timezone.utc).isoformat(),
             "metrics":{key:metrics.get(key) for key in REPORT_METRICS}}
 

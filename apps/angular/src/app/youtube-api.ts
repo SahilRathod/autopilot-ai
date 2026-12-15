@@ -3,13 +3,23 @@ import { Injectable } from '@angular/core';
 export interface Profile { id:number; name:string }
 export type Count = number | string | null;
 export interface LinkStatus {
-  configured:boolean; windows_supported:boolean; connected:boolean; analytics_authorized:boolean;
+  configured:boolean; windows_supported:boolean; connected:boolean; analytics_authorized:boolean; upload_authorized:boolean; manage_authorized:boolean;
   channel: null | { id:string; title:string; subscriber_count:Count; video_count:Count; view_count:Count };
 }
 export interface Video { id:string; title:string; published_at:string|null; privacy:string|null; views:Count; likes:Count; comments:Count }
 export interface Snapshot {
   fetched_at:string; channel:{id:string; title:string; subscribers:Count; views:Count; public_videos:Count};
   videos:Video[]; more_uploads:boolean;
+}
+export const reportLabels = {
+  views: 'Views', estimatedMinutesWatched: 'Estimated minutes watched',
+  averageViewDuration: 'Average view duration (seconds)', averageViewPercentage: 'Average percentage viewed',
+  subscribersGained: 'Subscribers gained', subscribersLost: 'Subscribers lost'
+} as const;
+export type ReportMetric = keyof typeof reportLabels;
+export interface ChannelReport {
+  channel_id:string; start_date:string; end_date:string; fetched_at:string;
+  metrics:Partial<Record<ReportMetric,number|null>>;
 }
 export type Transport = typeof fetch;
 const scope=(w:number,c:number)=>'/workspaces/'+w+'/channels/'+c+'/youtube';
@@ -39,16 +49,19 @@ export function client(transport:Transport = fetch) {
     newProfile:(w:number,name:string,niche:string)=>req<Profile>('/workspaces/'+w+'/channels',{name,niche,language:'Hinglish'}),
     status:(w:number,c:number)=>req<LinkStatus>(scope(w,c)),
     snapshot:(w:number,c:number)=>req<Snapshot>(scope(w,c)+'/insights'),
+    authorizeAnalytics:(w:number,c:number)=>req<{authorization_url:string}>(scope(w,c)+'/authorize-analytics',{}),
+    report:(w:number,c:number)=>req<ChannelReport>(scope(w,c)+'/insights/report'),
     connect:(w:number,c:number)=>req<{authorization_url:string;expires_in:number}>(scope(w,c)+'/connect',{}),
     disconnect:(w:number,c:number)=>req<object>(scope(w,c)+'/disconnect',{}),
     forget:(w:number,c:number)=>req<object>(scope(w,c)+'/forget',{}),
   };
 }
-export function consentUrl(value:string):string {
+export function consentUrl(value:string, analytics=false):string {
   const url=new URL(value);
   const scopes=url.searchParams.get('scope')?.trim().split(/\s+/);
+  const allowed=['https://www.googleapis.com/auth/youtube.readonly',...(analytics?['https://www.googleapis.com/auth/yt-analytics.readonly']:[])];
   if(url.protocol!=='https:'||url.host!=='accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth'||url.username||url.password||
-    scopes?.length!==1|| scopes[0]!=='https://www.googleapis.com/auth/youtube.readonly'){
+    url.searchParams.getAll('scope').length!==1|| scopes?.length!==allowed.length||!allowed.every(scope=>scopes.includes(scope))){
     throw new Error('Unexpected Google authorization link. No permissions requested.');
   }
   return url.href;

@@ -35,7 +35,7 @@
     @if(cloudDemo){<app-cloud-workspace [view]="view()" />}@else{
     @if(error()){
       <div class="autopilot-alert" role="alert"><strong>Couldn’t complete the request</strong><p>{{error()}}</p>
-        @if(data()){<p>You’re seeing the last successful snapshot for this channel.</p>}
+        @if(data() && (view()==='dashboard'||view()==='youtube')){<p>You’re seeing the last successful snapshot for this channel.</p>}
         @if(!link()){<button type="button" class="studio-button studio-button-quiet" (click)="reload()" [disabled]="busy()">Retry local connection</button>}
       </div>
     }
@@ -114,6 +114,56 @@
           }@else{<p class="autopilot-empty">{{busy()?'Checking the local connection…':'No snapshot yet. Connect and refresh to show your videos.'}}</p>}
         </section>
       </div>
+    }@else if(view()==='reports'){
+      <div class="studio-heading"><div>
+        <div class="autopilot-kicker">Creator workspace / Reports</div>
+        <h1>Channel performance</h1><p>Read-only metrics from YouTube Analytics for your selected channel.</p>
+      </div><span class="studio-chip">YouTube Analytics</span></div>
+      <section class="studio-card" aria-label="Channel analytics report" [attr.aria-busy]="busy()">
+        @if(!connected()){
+          <h2>Connect your channel first</h2>
+          <p>Analytics are not available until you link a YouTube channel to this profile.</p>
+          <a class="studio-button" routerLink="/youtube">Open YouTube connection</a>
+        }@else{
+          <h2>{{link()?.channel?.title || 'Selected channel'}}</h2>
+          @if(!link()?.analytics_authorized){
+            <p>Google permission for Analytics is separate. This view never requests permission to upload or manage your channel.</p>
+            @if(link()?.upload_authorized||link()?.manage_authorized){
+              <p>This profile already has write access from another flow. This screen won’t renew those permissions.</p>
+            }@else if(!link()?.configured||!link()?.windows_supported){
+              <p>Use your configured Windows build to authorize Analytics.</p>
+            }@else{
+              <div class="autopilot-actions">
+                @if(reportAuth()){
+                  <a class="studio-button" [href]="reportAuth()" target="_blank" rel="noopener noreferrer">Continue to Google ↗</a>
+                  <button type="button" class="studio-button studio-button-quiet" [disabled]="busy()" (click)="loadReport()">Check permission and load report</button>
+                  <button type="button" class="studio-button studio-button-quiet" [disabled]="busy()" (click)="openAnalytics()">Restart authorization</button>
+                }@else{
+                  <button type="button" class="studio-button" [disabled]="busy()" (click)="openAnalytics()">Authorize read-only Analytics</button>
+                  <button type="button" class="studio-button studio-button-quiet" [disabled]="busy()" (click)="loadReport()">Check permission</button>
+                }
+              </div>
+            }
+          }@else{
+            <p>Data can lag behind YouTube Studio. The requested dates don’t guarantee that every day is available.</p>
+            <button type="button" class="studio-button" [disabled]="busy()" (click)="loadReport()">{{busy()?'Loading…':report()?'Refresh report':'Load 28-day report'}}</button>
+          }
+          @if(reportNotice()){<p role="status">{{reportNotice()}}</p>}
+          @if(report();as r){
+            <div aria-live="polite">
+              <p>Requested dates: <strong>{{r.start_date}} to {{r.end_date}}</strong>. Fetched {{r.fetched_at | date:'medium'}}.</p>
+              @if(hasReportMetrics()){
+                <div class="studio-table-wrap" tabindex="0" role="region" aria-label="YouTube Analytics metrics">
+                  <table><thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead><tbody>
+                    @for(key of reportKeys;track key){<tr><th scope="row">{{reportLabels[key]}}</th><td>{{number(r.metrics[key])}}</td></tr>}
+                  </tbody></table>
+                </div>
+                <p>A dash means YouTube didn’t return that metric.</p>
+              }@else{<p>YouTube returned no report metrics for the requested dates. This doesn’t mean zero activity.</p>}
+            </div>
+          }
+        }
+      </section>
     }@else if(view()==='channels'){
       <div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Channels</div><h1>Channels</h1><p>Set up a local profile, then link it to YouTube.</p></div></div>
       <div class="studio-grid">

@@ -138,7 +138,7 @@ def clear_pending():
         _pending.clear()
 
 
-def begin(w, c, upload=False, analytics=False, manage=False):
+def begin(w, c, upload=False, analytics=False, manage=False, *, read_only=False):
     with _lock:
         old = _link(w, c)
         if old and not ((upload and not old["upload_authorized"]) or (analytics and not old["analytics_authorized"]) or (manage and not old["manage_authorized"])):
@@ -148,6 +148,8 @@ def begin(w, c, upload=False, analytics=False, manage=False):
         upload = bool(upload or (old and old["upload_authorized"]))
         analytics = bool(analytics or (old and old["analytics_authorized"]))
         manage = bool(manage or (old and old["manage_authorized"]))
+        if read_only and (upload or manage):
+            raise ValueError("This connection already has write permissions. Use a read-only profile to add Analytics here.")
         requested_scopes = [READ_SCOPE] + ([UPLOAD_SCOPE] if upload else []) + ([ANALYTICS_SCOPE] if analytics else []) + ([MANAGE_SCOPE] if manage else [])
         client = config()
         protect("credential-storage-check")  # fail before asking for consent on unsupported systems
@@ -163,7 +165,7 @@ def begin(w, c, upload=False, analytics=False, manage=False):
         uri = redirect_uri()
         _pending[state] = dict(w=w, c=c, expires=now + 600, verifier=verifier,
                                client_id=client["client_id"], redirect_uri=uri, upload=upload, analytics=analytics, manage=manage,
-                               required_scopes=requested_scopes,
+                               required_scopes=requested_scopes, read_only=read_only,
                                expected_remote=old["remote_channel_id"] if old else None)
         query = urlencode({"client_id": client["client_id"], "redirect_uri": uri,
             "response_type": "code", "scope": " ".join(requested_scopes), "state": state,
@@ -232,13 +234,17 @@ def finish(state, code):
             raise ValueError("Authorization expired, denied, or already used; start a new connection")
         w, c = record["w"], record["c"]
         old = _link(w, c)
-        if (old["remote_channel_id"] if old else None) != record["expected_remote"]:
+        if ((old["remote_channel_id"] if old else None) != record["expected_remote"]
+                or (record.get("read_only") and old
+                    and (old["upload_authorized"] or old["manage_authorized"] or old["analytics_authorized"]))):
             raise ValueError("Local connection changed; restart authorization")
         client = config()
         if client["client_id"] != record["client_id"]:
             raise ValueError("OAuth configuration changed; restart authorization")
         token = exchange_code(code, record, client)
         scopes = set(token.get("scope", "").split())
+        if record.get("read_only") and scopes != set(record["required_scopes"]):
+            raise ValueError("Google returned unexpected permissions")
         if not set(record["required_scopes"]).issubset(scopes):
             raise ValueError("Required YouTube permissions were not granted")
         access, refresh = token.get("access_token"), token.get("refresh_token")

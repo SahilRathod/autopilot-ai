@@ -1,6 +1,6 @@
 # Autopilot AI · Angular milestone 1
 
-Dashboard, YouTube connection and Channels use the approved Materio-styled TailAdmin Angular shell. In the local live build, Studio, Reports and Scheduler remain planned. The distinct static cloud build has sample reports, browser-local trimming and draft planning, and a creator-provided footage/audio rights checklist; it cannot authorize YouTube or upload anything. The local pilot leaves Firebase Hosting, Firestore rules and the existing Windows render task untouched.
+Dashboard, YouTube connection and Channels use the approved Materio-styled TailAdmin Angular shell. The Windows build also has a read-only YouTube Analytics report. Studio and Scheduler remain planned in this build. The distinct static cloud build has sample reports, browser-local trimming and draft planning, and a creator-provided footage/audio rights checklist; it cannot authorize YouTube or upload anything. The local pilot leaves Firebase Hosting, Firestore rules and the existing Windows render task untouched.
 
 ## Windows preview
 
@@ -10,13 +10,15 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 4. Stop any local service already using port 8000 before starting this preview, or choose a new local port and set AUTOPILOT_API_PORT to the same value. From the root run:
    ".\.venv\Scripts\python.exe -m uvicorn apps.api.angular_preview:app --host 127.0.0.1 --port 8000 --no-access-log"
    Use only loopback. Do not run start.ps1 for this preview, expose the port to a network, or deploy this unauthenticated preview to Firebase.
-5. Visit http://127.0.0.1:8000/angular/. Select an existing local profile, or add a workspace and profile in Channels. Open YouTube, find Connection controls near the top, choose Connect YouTube then Continue with Google, choose the intended channel and personally approve read-only access. Return to Check connection and then Refresh YouTube data. Confirm channel identity, real totals, newest uploads, and last successful sync against YouTube. If already linked, select the channel and refresh. UI intentionally does not request any permission upgrade.
+5. Visit http://127.0.0.1:8000/angular/. Select an existing local profile, or add a workspace and profile in Channels. Open YouTube, find Connection controls near the top, choose Connect YouTube then Continue with Google, choose the intended channel and personally approve read-only access. Return to Check connection and then Refresh YouTube data. Confirm channel identity, real totals, newest uploads, and last successful sync against YouTube. If already linked, select the channel and refresh.
+
+6. For Reports, enable YouTube Analytics API for the Google Cloud project that owns the Desktop client if it is not already enabled. In Reports, choose **Authorize read-only Analytics**, review access in Google, then return and choose **Check permission and load report**. If Analytics is already authorized, choose **Load 28-day report**. Autopilot doesn't renew write-capable grants on this screen. The report requests views, watch time, average view duration/percentage, and subscriber changes. Results can lag, and a missing value is not zero.
 
 ## Evidence and remaining gates
 
 - Angular production build passed in the isolated build environment with Node 24; Node 22 is the upstream starter requirement.
-- 137 Python tests passed, including Angular asset/deep-link delivery, fixture connection/readout, local scope checks, and upload route exclusion.
-- Frontend API contract test validates routing, read-only consent URL, proper no-data display, and offline errors.
+- 139 Python tests passed, including Angular asset/deep-link delivery, fixture connection/readout, local scope checks, and upload route exclusion.
+- Frontend checks: run `node qa/youtube-contract.cjs` and `node qa/reports-state.cjs` from `apps/angular`. These cover read-only scopes, missing/zero data, provider failure, and late responses after switching profiles.
 - Not verified: interactive Windows browser, real Google consent/credentials, or current live YouTube data in this Angular build. The fixture never uses a real channel.
 - Next: test on Windows with creator consent; design and validate a Spark-to-worker read-only sync separately before hosted rollout. No authentication shortcuts or paid cloud fallback.
 

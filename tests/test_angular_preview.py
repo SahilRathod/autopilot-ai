@@ -38,8 +38,28 @@ with tempfile.TemporaryDirectory() as tmp:
             r=browser.get(path+'/insights')
             assert r.json()==payload and r.headers['cache-control']=='no-store'
             snap.assert_called_once_with(w,c)
+        permission = path+'/authorize-analytics'
+        assert browser.post(permission,json={}).status_code == 409
+        assert browser.post(permission,json={'upload':True}).status_code == 422
+        assert browser.post(permission,json={},headers={'Origin':'https://outside.example'}).status_code == 403
+        from app import youtube_connection as yt
+        from urllib.parse import urlsplit, parse_qs
+        saved={'remote_channel_id':'fixture-channel','upload_authorized':False,'manage_authorized':False,'analytics_authorized':False}
+        with patch.object(yt,'_link',return_value=saved), patch.object(yt,'config',return_value={'client_id':'fixture'}), patch.object(yt,'protect'):
+            authorization=browser.post(permission,json={})
+            assert authorization.status_code == 200, authorization.text
+            granted=parse_qs(urlsplit(authorization.json()['authorization_url']).query)['scope'][0].split()
+            assert set(granted)=={yt.READ_SCOPE,yt.ANALYTICS_SCOPE}
+            for field in ('upload_authorized','manage_authorized'):
+                with patch.dict(saved,{field:True}):
+                    assert browser.post(permission,json={}).status_code == 409
+        report={'channel_id':'fixture-channel','metrics':{'views':0}}
+        with patch.object(insights,'report',return_value=report) as fetch:
+            response=browser.get(path+'/insights/report')
+            assert response.status_code == 200 and response.json()==report and response.headers['cache-control']=='no-store'
+            fetch.assert_called_once_with(w,c)
         if m.BUILD.is_dir():
-            for route in ('/angular/','/angular/youtube','/angular/channels'):
+            for route in ('/angular/','/angular/youtube','/angular/channels','/angular/reports'):
                 r=browser.get(route)
                 assert r.status_code==200 and '<base href="/angular/">' in r.text, (route,r.status_code)
             assert browser.get('/angular/does-not-exist.js').status_code==404
