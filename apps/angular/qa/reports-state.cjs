@@ -29,10 +29,17 @@ const ts = require('typescript');
       .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
     const {AutopilotComponent,SidebarService}=await import(pathToFileURL(transpile(source,'component')));
     const {YouTubeApi}=await import(pathToFileURL(apiFile));
-    let pending,mode='data',remote='fixture';
+    let pending,mode='data',remote='fixture',searchPending;
+    const searches=[];
     const status=()=>({connected:true,analytics_authorized:true,channel:{id:remote}});
     const api={
       status:async()=>status(),
+      discover:async(w,c,q,days)=>{
+        searches.push([w,c,q,days]);
+        if(mode==='searchPending')return new Promise(resolve=>{searchPending=resolve;});
+        if(mode==='error')throw new Error('Search unavailable');
+        return {results:[],days,order:'viewCount'};
+      },
       report:async()=> {
         if(mode==='pending')return new Promise(resolve=>{pending=resolve;});
         if(mode==='error')throw new Error('Fixture provider unavailable');
@@ -62,6 +69,19 @@ const ts = require('typescript');
     pending({channel_id:'fixture',metrics:{views:123}});await tick();
     assert.equal(ui.report(),null);assert.equal(ui.link().channel.id,'new-profile');
     assert.equal(ui.busy(),false);
+    ui.discoveryTopic=' x ';ui.searchReferences();await tick();
+    assert.deepEqual(searches,[]);
+    mode='data';ui.discoveryTopic=' Forza & rivals ';ui.discoveryDays=30;ui.searchReferences();await tick();
+    assert.deepEqual(searches,[[7,10,'Forza & rivals',30]]);
+    assert.deepEqual(ui.discovery().results,[]);assert.equal(ui.searchedTopic(),'Forza & rivals');
+    mode='error';ui.searchReferences();await tick();
+    assert.equal(ui.discovery(),null);assert.match(ui.error(),/Search unavailable/);
+    mode='searchPending';ui.searchReferences();await tick();
+    ui.changeChannel(11);await tick();
+    searchPending({results:[{id:'abcdefghijk'}],days:30,order:'viewCount'});await tick();
+    assert.equal(ui.discovery(),null);assert.equal(ui.searchedTopic(),'');
+    assert.equal(ui.videoLink('https://elsewhere.invalid'),null);
+    console.log('PASS: Studio validates input, handles empty/error responses, and discards stale searches.');
     console.log('PASS: Reports controller handles true zero, empty data, wrong channel, provider failure and stale profile responses.');
   }finally{
     injector?.destroy();

@@ -114,6 +114,42 @@
           }@else{<p class="autopilot-empty">{{busy()?'Checking the local connection…':'No snapshot yet. Connect and refresh to show your videos.'}}</p>}
         </section>
       </div>
+    }@else if(view()==='studio'){
+      <div class="studio-heading"><div>
+        <div class="autopilot-kicker">Creator workspace / Studio</div>
+        <h1>Studio</h1><p>Find public YouTube videos to use as references for your own work.</p>
+      </div><span class="studio-chip">Reference search</span></div>
+      <section class="studio-card" aria-label="YouTube reference search" [attr.aria-busy]="busy()">
+        <h2>Find video references</h2>
+        <p>Search recent public videos by topic. YouTube ranks the results by view count, not by how quickly views are growing.</p>
+        @if(!connected()){
+          <p>Connect your channel to search using your existing read-only access.</p>
+          <a class="studio-button" routerLink="/youtube">Open YouTube connection</a>
+        }@else{
+          <form (ngSubmit)="searchReferences()">
+            <label class="studio-field">Topic<input name="topic" [(ngModel)]="discoveryTopic" minlength="2" maxlength="100" required [disabled]="busy()" placeholder="e.g. Forza Horizon 5 rally builds"></label>
+            <label class="studio-field">Published within<select name="days" [(ngModel)]="discoveryDays" [disabled]="busy()">
+              <option [ngValue]="7">Past 7 days</option><option [ngValue]="30">Past 30 days</option>
+            </select></label>
+            <button type="submit" class="studio-button" [disabled]="busy()||discoveryTopic.trim().length<2">{{busy()?'Searching…':'Search YouTube'}}</button>
+          </form>
+          @if(discovery();as search){
+            <p role="status">{{search.results.length}} results for <strong>{{searchedTopic()}}</strong> in the past {{search.days}} days.</p>
+            @if(search.results.length){
+              <div class="studio-table-wrap" tabindex="0" role="region" aria-label="Video reference results">
+                <table><thead><tr><th scope="col">Video</th><th scope="col">Channel</th><th scope="col">Published</th><th scope="col">Views</th></tr></thead>
+                <tbody>@for(result of search.results;track result.id){
+                  <tr><th scope="row">
+                    @if(videoLink(result.id);as url){<a [href]="url" target="_blank" rel="noopener noreferrer">{{result.title}} ↗</a>}
+                    @else { {{result.title}} }
+                  </th><td>{{result.channel_title}}</td><td>{{result.published_at?(result.published_at|date:'mediumDate'):'—'}}</td><td>{{number(result.views)}}</td></tr>
+                }</tbody></table>
+              </div>
+            }@else{<p>Try a broader topic or select the past 30 days.</p>}
+          }
+        }
+        <p>References are links only. Autopilot does not download these videos or grant permission to reuse them.</p>
+      </section>
     }@else if(view()==='reports'){
       <div class="studio-heading"><div>
         <div class="autopilot-kicker">Creator workspace / Reports</div>

@@ -7,7 +7,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, Ro
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarService } from './core/services/sidebar.service';
-import { consentUrl, metric, reportLabels, type ChannelReport, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
+import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
 
 @Component({
   selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterLinkActive,RouterOutlet,CloudWorkspaceComponent],
@@ -22,7 +22,6 @@ export class AutopilotComponent {
   readonly view=signal('dashboard');
   readonly items=[['dashboard','Dashboard','⌂'],['youtube','YouTube','▷'],['studio','Studio','◇'],['reports','Reports','≡'],['scheduler','Scheduler','▦'],['channels','Channels','◉']] as const;
   readonly milestones:Record<string,{title:string;body:string;list:string[]}>={
-    studio:{title:'Studio',body:'Three creation workflows, one copyright review before scheduling.',list:['Manual editing for your media','AI video generation','Pasted YouTube URL or Trending discovery → rights-cleared footage','Copyright Check for footage and audio']},
     scheduler:{title:'Upload scheduler',body:'A Kanban board for approved content, not an automatic upload switch.',list:['Planned','In Studio','Ready for review','Scheduled','Published','Failed / Retry']},
   };
   readonly workspaces=signal<Profile[]>([]);
@@ -31,6 +30,10 @@ export class AutopilotComponent {
   readonly channel=signal<number|null>(null);
   readonly link=signal<LinkStatus|null>(null);
   readonly data=signal<Snapshot|null>(null);
+  readonly discovery=signal<Discovery|null>(null);
+  readonly searchedTopic=signal('');
+  discoveryTopic='';
+  discoveryDays:7|30=7;
   readonly report=signal<ChannelReport|null>(null);
   readonly reportAuth=signal('');
   readonly reportNotice=signal('');
@@ -62,7 +65,7 @@ export class AutopilotComponent {
   closeNav(){this.sidebar.setMobileOpen(false);}
   @HostListener('document:keydown.escape') escape(){this.closeNav();}
   private errorText(e:unknown){return e instanceof Error ? e.message : 'Unexpected request failure.';}
-  private clearSelection(){this.link.set(null);this.data.set(null);this.report.set(null);this.reportAuth.set('');this.reportNotice.set('');this.authorization.set('');this.forgetOffer.set(false);this.message.set('');this.error.set('');}
+  private clearSelection(){this.link.set(null);this.discovery.set(null);this.searchedTopic.set('');this.discoveryTopic='';this.data.set(null);this.report.set(null);this.reportAuth.set('');this.reportNotice.set('');this.authorization.set('');this.forgetOffer.set(false);this.message.set('');this.error.set('');}
   private async execute(task:(id:number)=>Promise<void>){
     const id=++this.sequence;this.busy.set(true);this.error.set('');
     try{ await task(id); }
@@ -102,6 +105,7 @@ export class AutopilotComponent {
       this.message.set('');this.authorization.set('');this.forgetOffer.set(false);
       const status=await this.api.status(w,c);if(id!==this.sequence)return;
       if(!status.connected||this.data()?.channel.id!==status.channel?.id){this.data.set(null);}
+      if(!status.connected||this.link()?.channel?.id!==status.channel?.id){this.discovery.set(null);this.searchedTopic.set('');}
       if(!status.analytics_authorized||this.report()?.channel_id!==status.channel?.id)this.report.set(null);
       this.link.set(status);
       if(!status.connected){this.message.set('No connection saved. Finish Google consent or start a new connection.');return;}
@@ -109,6 +113,17 @@ export class AutopilotComponent {
       if(snapshot.channel.id!==status.channel?.id){this.data.set(null);throw new Error('YouTube returned a different channel. No data was displayed.');}
       this.data.set(snapshot);
       this.message.set('YouTube data refreshed.');
+    });
+  }
+  searchReferences(){
+    const w=this.workspace(),c=this.channel(),q=this.discoveryTopic.trim(),days=this.discoveryDays;
+    if(w===null||c===null||!this.connected()||this.busy()||q.length<2||q.length>100||
+      (days!==7&&days!==30))return;
+    void this.execute(async id=>{
+      this.discovery.set(null);this.searchedTopic.set('');
+      const result=await this.api.discover(w,c,q,days);
+      if(id!==this.sequence)return;
+      this.searchedTopic.set(q);this.discovery.set(result);
     });
   }
   openAnalytics(){

@@ -46,6 +46,7 @@ for path, endpoint, method in (
     (BASE + "/workspaces/{workspace_id}/channels", main.create_channel, "POST"),
     (YOUTUBE, youtube_routes.status, "GET"),
     (YOUTUBE + "/insights", youtube_routes.channel_insights, "GET"),
+    (YOUTUBE + "/insights/discover", youtube_routes.discover_videos, "GET"),
     (YOUTUBE + "/insights/report", youtube_routes.analytics_report, "GET"),
     (YOUTUBE + "/authorize-analytics", authorize_analytics, "POST"),
     (YOUTUBE + "/connect", connect, "POST"),

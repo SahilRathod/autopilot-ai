@@ -15,13 +15,14 @@ const ts = require('typescript');
       calls.push([url,args.method,args.body,args.cache]);
       return new Response(JSON.stringify({fixture:true}));
     });
-    await api.workspaces();await api.channels(7);await api.status(7,9);await api.snapshot(7,9);await api.connect(7,9);await api.authorizeAnalytics(7,9);await api.report(7,9);
+    await api.workspaces();await api.channels(7);await api.status(7,9);await api.snapshot(7,9);await api.connect(7,9);await api.authorizeAnalytics(7,9);await api.report(7,9);await api.discover(7,9," Forza & rivals ",30);
     assert.deepEqual(calls.map(c=>c.slice(0,2)),[
       ['/api/v1/workspaces','GET'],['/api/v1/workspaces/7/channels','GET'],
       ['/api/v1/workspaces/7/channels/9/youtube','GET'],['/api/v1/workspaces/7/channels/9/youtube/insights','GET'],
       ['/api/v1/workspaces/7/channels/9/youtube/connect','POST'],
       ['/api/v1/workspaces/7/channels/9/youtube/authorize-analytics','POST'],
-      ['/api/v1/workspaces/7/channels/9/youtube/insights/report','GET']]);
+      ['/api/v1/workspaces/7/channels/9/youtube/insights/report','GET'],
+      ['/api/v1/workspaces/7/channels/9/youtube/insights/discover?q=Forza+%26+rivals&days=30','GET']]);
     assert.ok(calls.every(c=>c[3]==='no-store'));
     assert.equal(calls[4][2],'{}');
     const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');

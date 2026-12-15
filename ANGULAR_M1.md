@@ -1,6 +1,6 @@
 # Autopilot AI · Angular milestone 1
 
-Dashboard, YouTube connection and Channels use the approved Materio-styled TailAdmin Angular shell. The Windows build also has a read-only YouTube Analytics report. Studio and Scheduler remain planned in this build. The distinct static cloud build has sample reports, browser-local trimming and draft planning, and a creator-provided footage/audio rights checklist; it cannot authorize YouTube or upload anything. The local pilot leaves Firebase Hosting, Firestore rules and the existing Windows render task untouched.
+Dashboard, YouTube connection and Channels use the approved Materio-styled TailAdmin Angular shell. The Windows build also has a read-only YouTube Analytics report. Studio can search recent public YouTube video references via the existing read-only channel connection. Local editing and the Scheduler remain planned in this build. The distinct static cloud build has sample reports, browser-local trimming and draft planning, and a creator-provided footage/audio rights checklist; it cannot authorize YouTube or upload anything. The local pilot leaves Firebase Hosting, Firestore rules and the existing Windows render task untouched.
 
 ## Windows preview
 
@@ -13,6 +13,8 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 5. Visit http://127.0.0.1:8000/angular/. Select an existing local profile, or add a workspace and profile in Channels. Open YouTube, find Connection controls near the top, choose Connect YouTube then Continue with Google, choose the intended channel and personally approve read-only access. Return to Check connection and then Refresh YouTube data. Confirm channel identity, real totals, newest uploads, and last successful sync against YouTube. If already linked, select the channel and refresh.
 
 6. For Reports, enable YouTube Analytics API for the Google Cloud project that owns the Desktop client if it is not already enabled. In Reports, choose **Authorize read-only Analytics**, review access in Google, then return and choose **Check permission and load report**. If Analytics is already authorized, choose **Load 28-day report**. Autopilot doesn't renew write-capable grants on this screen. The report requests views, watch time, average view duration/percentage, and subscriber changes. Results can lag, and a missing value is not zero.
+
+7. In Studio, search for a topic and choose 7 or 30 days. Results are recent public YouTube references ranked by view count, not a trend forecast. Links do not download media or grant reuse rights.
 
 ## Evidence and remaining gates
 
@@ -28,4 +30,4 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 - Preflight is not YouTube Studio Checks and cannot certify a video against Content ID. Verify YouTube's Checks separately after an explicitly approved private test upload. A later claim remains possible.
 - Channel creation starts with an official YouTube handoff and reconnect. Scheduling/publication are disabled in this milestone.
 
-References: https://developers.google.com/youtube/terms/developer-policies · https://support.google.com/youtube/answer/57407 · https://developers.google.com/youtube/create-channel
+References: https://developers.google.com/youtube/data/reference/rest/v3/search/list · https://developers.google.com/youtube/terms/developer-policies · https://support.google.com/youtube/answer/57407 · https://developers.google.com/youtube/create-channel

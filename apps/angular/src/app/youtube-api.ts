@@ -21,6 +21,8 @@ export interface ChannelReport {
   channel_id:string; start_date:string; end_date:string; fetched_at:string;
   metrics:Partial<Record<ReportMetric,number|null>>;
 }
+export interface DiscoveryResult {id:string;title:string;channel_title:string;published_at:string|null;views:Count}
+export interface Discovery {results:DiscoveryResult[];days:7|30;order:'viewCount'}
 export type Transport = typeof fetch;
 const scope=(w:number,c:number)=>'/workspaces/'+w+'/channels/'+c+'/youtube';
 export class YouTubeError extends Error {
@@ -50,6 +52,8 @@ export function client(transport:Transport = fetch) {
     status:(w:number,c:number)=>req<LinkStatus>(scope(w,c)),
     snapshot:(w:number,c:number)=>req<Snapshot>(scope(w,c)+'/insights'),
     authorizeAnalytics:(w:number,c:number)=>req<{authorization_url:string}>(scope(w,c)+'/authorize-analytics',{}),
+    discover:(w:number,c:number,query:string,days:7|30)=>req<Discovery>(scope(w,c)+'/insights/discover?'+
+      new URLSearchParams({q:query.trim(),days:String(days)})),
     report:(w:number,c:number)=>req<ChannelReport>(scope(w,c)+'/insights/report'),
     connect:(w:number,c:number)=>req<{authorization_url:string;expires_in:number}>(scope(w,c)+'/connect',{}),
     disconnect:(w:number,c:number)=>req<object>(scope(w,c)+'/disconnect',{}),

@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with TestClient(m.app, base_url='http://127.0.0.1:8000') as browser:
         assert browser.get('/',follow_redirects=False).headers['location'] == '/angular/'
         for link in ('/docs','/api/v1/workspaces/1/channels/1/youtube/uploads',
-                     '/api/v1/workspaces/1/channels/1/youtube/insights/discover'):
+                     '/api/v1/workspaces/1/channels/1/youtube/insights/growth'):
             assert browser.get(link).status_code == 404, link
         assert browser.post('/api/v1/workspaces/1/channels/1/youtube/authorize-upload',json={}).status_code == 404
         assert browser.post('/api/v1/workspaces',json={'name':'Fixture'},headers={'Origin':'https://outside.example'}).status_code == 403
@@ -38,6 +38,14 @@ with tempfile.TemporaryDirectory() as tmp:
             r=browser.get(path+'/insights')
             assert r.json()==payload and r.headers['cache-control']=='no-store'
             snap.assert_called_once_with(w,c)
+        discovery = path + '/insights/discover'
+        assert browser.get(discovery, params={'q':'Forza'}).status_code == 409
+        with patch.object(insights,'discover',return_value={'results':[],'days':7,'order':'viewCount'}) as search:
+            assert browser.get(discovery, params={'q':'x'}).status_code == 422
+            r=browser.get(discovery, params={'q':'Forza & rivals','days':7})
+            assert r.status_code==200 and r.headers['cache-control']=='no-store'
+            assert r.json()['results']==[]
+            search.assert_called_once_with(w,c,'Forza & rivals',7)
         permission = path+'/authorize-analytics'
         assert browser.post(permission,json={}).status_code == 409
         assert browser.post(permission,json={'upload':True}).status_code == 422
