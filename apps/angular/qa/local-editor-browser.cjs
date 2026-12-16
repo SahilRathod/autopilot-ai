@@ -52,8 +52,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
     await page.setViewportSize({ width: 390, height: 844 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Studio overflows on mobile');
-    const selector = page.getByRole('combobox', { name: 'Channel profile' });
-    await selector.selectOption({ index: 1 });
+    await page.getByRole('button', { name: /Change workspace and channel/ }).click();
+    const context = page.getByRole('dialog', { name: /Change workspace and channel/ });
+    await context.getByRole('combobox', { name: 'Channel profile' }).selectOption({ index: 1 });
+    await context.getByRole('button', { name: 'Done' }).click();
     await page.getByText('No exports to show.').waitFor();
     assert.equal(await preview.count(), 0, 'Prior channel’s file must not appear after switching');
     await page.goto(url + '?tab=research');

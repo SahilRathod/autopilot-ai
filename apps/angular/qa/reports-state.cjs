@@ -26,9 +26,10 @@ const ts = require('typescript');
       .replace("import { CloudWorkspaceComponent } from './cloud-workspace.component';",'class CloudWorkspaceComponent {}')
       .replace("import { LocalEditorComponent } from './local-editor.component';",'class LocalEditorComponent {}')
       .replace("import { cloudDemo } from './demo-mode';",'const cloudDemo = true;')
-      .replace("import { SidebarService } from './core/services/sidebar.service';",'export class SidebarService {}')
+      .replace("import { OperationsShellComponent } from './operations-shell.component';",'class OperationsShellComponent {}')
+      .replace("import { OperationsDashboardComponent } from './operations-dashboard.component';",'class OperationsDashboardComponent {}')
       .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
-    const {AutopilotComponent,SidebarService}=await import(pathToFileURL(transpile(source,'component')));
+    const {AutopilotComponent}=await import(pathToFileURL(transpile(source,'component')));
     const {YouTubeApi}=await import(pathToFileURL(apiFile));
     let pending,mode='data',remote='fixture',searchPending;
     const searches=[];
@@ -50,7 +51,6 @@ const ts = require('typescript');
     injector=createEnvironmentInjector([
       {provide:Router,useValue:{events:new Subject()}},
       {provide:ActivatedRoute,useValue:{queryParamMap:new BehaviorSubject(convertToParamMap({}))}},
-      {provide:SidebarService,useValue:{isMobileOpen$:new BehaviorSubject(false)}},
       {provide:YouTubeApi,useValue:{api}}
     ]);
     const ui=runInInjectionContext(injector,()=>new AutopilotComponent());

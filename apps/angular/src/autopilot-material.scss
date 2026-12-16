@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 
 // Keep Material controls inside the existing creator shell, not a second app theme.
-.studio-shell {
+.studio-shell, .ops-context-dialog {
   @include mat.theme((color: mat.$violet-palette, density: 0));
   @include mat.button-overrides((
     filled-container-color: var(--studio-action),
@@ -17,6 +17,25 @@
     active-indicator-height: 4px,
     track-height: 4px,
   ));
+
+  .ops-toolbar, app-operations-dashboard {
+    @include mat.button-overrides((
+      outlined-container-shape: 8px,
+      outlined-outline-color: var(--studio-field),
+      outlined-label-text-color: var(--studio-action),
+      outlined-label-text-weight: 600,
+      text-label-text-color: var(--studio-action),
+    ));
+    @include mat.divider-overrides((color: var(--studio-line)));
+  }
+
+  app-operations-dashboard {
+    .ops-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:var(--studio-lav);color:var(--studio-action)}
+    .ops-icon.green{background:#e1f5eb;color:#155938}
+    .ops-icon.blue{background:#e8f0fe;color:#2452a1}
+    .ops-tag{color:var(--studio-muted);font-size:11px;font-weight:700;background:#efedf5;border-radius:6px;padding:4px 7px;white-space:nowrap}
+    .ops-tag-positive{color:#155938;background:#e1f5eb}
+  }
 
   .studio-progress { margin-block-start: 12px; }
   .studio-card p.studio-result-summary { margin-block-start: 12px; }

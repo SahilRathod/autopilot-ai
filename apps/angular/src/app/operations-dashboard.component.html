@@ -1,0 +1,92 @@
+<div class="ops-overview" [attr.aria-busy]="busy()">
+  <header class="ops-page-heading">
+    <div>
+      <div class="autopilot-kicker">Autopilot AI / Dashboard</div>
+      <h1>Creator workspace</h1>
+      <p>Go from research to planning in one place.</p>
+    </div>
+    <div class="ops-actions">
+      @if(connected()){
+        <button matButton="outlined" type="button" (click)="sync.emit()" [disabled]="busy()">
+          <app-operations-icon name="sync" /> {{busy()?'Syncing channel…':'Sync channel'}}
+        </button>
+        <a matButton="filled" routerLink="/studio"><app-operations-icon name="studio" /> Open Studio</a>
+      }@else if(!busy()){
+        @if(selected()){
+          <a matButton="filled" routerLink="/youtube">Connect YouTube</a>
+        }@else{
+          <a matButton="filled" routerLink="/channels">Set up a profile</a>
+        }
+      }
+    </div>
+  </header>
+  @if(busy()){
+    <mat-progress-bar class="ops-sync-progress" mode="indeterminate" aria-label="Loading channel data" />
+  }
+  @if(data();as snapshot){
+    <section class="ops-metrics-section" aria-labelledby="ops-totals">
+      <div class="ops-metric-heading">
+        <h2 id="ops-totals">Channel totals</h2>
+        <p>YouTube Data API · {{snapshot.fetched_at | date:'medium'}}</p>
+      </div>
+      <dl class="ops-metrics">
+        @for(item of metrics();track item.label){
+          <div class="ops-metric">
+            <span class="ops-icon" [class]="'ops-icon '+item.tint"><app-operations-icon [name]="item.icon"/></span>
+            <div class="ops-metric-text">
+              <dt>{{item.label}}</dt>
+              @if(item.value==='—'){
+                <dd class="ops-missing">Not provided</dd>
+              }@else{
+                <dd>{{item.value}}</dd>
+              }
+            </div>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+  <section aria-labelledby="ops-workflow">
+    <h2 id="ops-workflow" class="ops-section-label">Creator workflow</h2>
+    <div class="ops-steps">
+      <a routerLink="/studio" [queryParams]="{tab:'research'}"><span aria-hidden="true">01</span><strong>Research</strong><small>Find reference videos</small></a>
+      <a routerLink="/studio" [queryParams]="{tab:'edit'}"><span aria-hidden="true">02</span><strong>Make</strong><small>Open the local editor</small></a>
+      <a routerLink="/scheduler"><span aria-hidden="true">03</span><strong>Plan</strong><small>View the scheduler</small></a>
+    </div>
+  </section>
+  <div class="ops-panels">
+    <mat-card appearance="outlined" class="ops-panel" role="region" aria-labelledby="ops-continue">
+      <header class="ops-panel-heading"><h2 id="ops-continue">Continue work</h2><span class="ops-tag">Shortcuts</span></header>
+      <mat-divider />
+      @for(item of shortcuts; track item.route; let last=$last){
+        <a class="ops-shortcut" [routerLink]="item.route">
+          <span class="ops-icon"><app-operations-icon [name]="item.icon" /></span>
+          <span class="ops-shortcut-copy"><strong>{{item.label}}</strong><small>{{item.detail}}</small></span>
+          <span class="ops-tag" aria-hidden="true">{{item.tag}}</span><span class="ops-arrow" aria-hidden="true">→</span>
+        </a>
+        @if(!last){<mat-divider />}
+      }
+    </mat-card>
+    <mat-card appearance="outlined" class="ops-panel" role="region" aria-labelledby="ops-connection">
+      <header class="ops-panel-heading">
+        <h2 id="ops-connection">Channel connection</h2>
+        <span class="ops-tag" [class.ops-tag-positive]="connected()">{{connected()?'Linked':connection()}}</span>
+      </header>
+      <mat-divider />
+      @if(connected()){
+        <div class="ops-channel">
+          <span class="ops-icon"><app-operations-icon name="youtube" /></span>
+          <div><strong>{{link()?.channel?.title || 'Linked channel'}}</strong><small>YouTube channel</small></div>
+        </div>
+        <dl class="ops-channel-meta">
+          <div><dt>Access in Autopilot</dt><dd>Read only</dd></div>
+          <div><dt>Source</dt><dd>YouTube Data API</dd></div>
+          <div><dt>Last sync</dt><dd>{{data()?(data()?.fetched_at | date:'medium'):'Not fetched this session'}}</dd></div>
+        </dl>
+        <a matButton class="ops-settings" routerLink="/youtube">Connection settings</a>
+      }@else{
+        <p class="ops-connection-empty">{{busy()?'Checking the selected profile…':selected()?'Connect a YouTube channel to see live totals and Analytics.':'Set up a local profile before linking YouTube.'}}</p>
+      }
+    </mat-card>
+  </div>
+</div>

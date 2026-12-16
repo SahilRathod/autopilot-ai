@@ -1,0 +1,56 @@
+:host{display:block}
+.ops-page-heading{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:20px}
+.ops-page-heading h1{font-size:clamp(29px,4vw,37px);line-height:1.12;letter-spacing:-.04em;margin:6px 0 7px}
+.ops-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ops-actions app-operations-icon{vertical-align:middle;margin-inline-end:4px}
+.ops-sync-progress{margin-bottom:11px}
+.ops-metrics-section{margin-bottom:16px}
+.ops-metric-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-bottom:6px}
+.ops-metric-heading h2,.ops-section-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--studio-muted);font-weight:700}
+.ops-metric-heading p{font-size:12px}
+.ops-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border:1px solid var(--studio-line);border-radius:12px;background:var(--studio-paper)}
+.ops-metric{min-width:0;display:flex;align-items:center;gap:11px;padding:13px}
+.ops-metric+.ops-metric{border-inline-start:1px solid var(--studio-line)}
+.ops-metric-text{min-width:0}
+.ops-metric dt,.ops-channel-meta dt{font-size:12px;color:var(--studio-muted)}
+.ops-metric dd{margin:2px 0 0;font-size:25px;line-height:1.1;letter-spacing:-.025em;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ops-metric dd.ops-missing{font-size:12px;letter-spacing:normal;color:var(--studio-muted)}
+.ops-section-label{margin:0 0 8px}
+.ops-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.ops-steps a{display:grid;grid-template-columns:26px minmax(0,1fr);gap:1px 8px;align-content:center;align-items:center;min-height:55px;padding:8px 12px;border:1px solid var(--studio-line);border-radius:11px;background:var(--studio-paper)}
+.ops-steps span{grid-row:span 2;display:grid;place-items:center;height:25px;border-radius:7px;background:var(--studio-lav);color:var(--studio-action);font-size:11px;font-weight:700}
+.ops-steps strong{font-size:13px}
+.ops-steps small{line-height:1.3}
+.ops-steps a:hover,.ops-shortcut:hover{background:#faf7ff;color:var(--studio-action)}
+.ops-panels{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+.ops-panel{min-width:0;display:block;border-color:var(--studio-line);border-radius:12px;background:var(--studio-paper);color:var(--studio-ink);padding:0 16px 12px}
+.ops-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:7px 9px;flex-wrap:wrap;padding:14px 0 11px}
+.ops-panel-heading h2{font-size:18px}
+.ops-shortcut,.ops-channel{display:flex;gap:10px;align-items:center;overflow-wrap:anywhere}
+.ops-shortcut{min-height:66px;padding:7px 4px;}
+.ops-shortcut-copy{min-width:0;flex:1}
+.ops-shortcut .ops-icon,.ops-channel .ops-icon{width:34px;height:34px;border-radius:8px}
+.ops-shortcut small,.ops-channel small{display:block;margin-top:2px;line-height:1.35}
+.ops-shortcut strong,.ops-channel strong{font-weight:650;font-size:14px}
+.ops-arrow{color:var(--studio-action)}
+.ops-channel{margin-top:12px}
+.ops-channel-meta{margin:9px 0 8px}
+.ops-channel-meta>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--studio-line);font-size:12px}
+.ops-channel-meta dd{font-weight:650;margin:0;text-align:end;overflow-wrap:anywhere}
+.ops-connection-empty{padding-block:8px}
+.ops-settings{margin-inline-start:-9px}
+@media(max-width:830px){.ops-panels{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:520px){
+  .ops-page-heading{gap:9px;margin-bottom:14px}
+  .ops-metric{padding:8px 6px;min-height:58px}
+  .ops-metric dt{font-size:11px}
+  .ops-metric dd{font-size:19px}
+  .ops-metric .ops-icon{display:none}
+  .ops-steps{gap:5px}
+  .ops-steps a{grid-template-columns:20px minmax(0,1fr);min-height:58px;gap:1px 4px;padding:5px 4px}
+  .ops-steps span{height:20px;font-size:9px}
+  .ops-steps strong{font-size:12px}
+  .ops-steps small{font-size:10px}
+  .ops-panel{padding-inline:12px}
+  .ops-shortcut .ops-tag{display:none}
+}

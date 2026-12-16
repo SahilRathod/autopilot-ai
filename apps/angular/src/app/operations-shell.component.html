@@ -1,0 +1,79 @@
+<div class="studio-shell ops-shell" [class.ops-narrow]="narrow()">
+  <a href="#autopilot-main" class="studio-skip" (click)="skipToContent($event, content)">Skip to content</a>
+  <mat-sidenav-container class="ops-sidenav-container">
+    <mat-sidenav #drawer id="autopilot-navigation" class="ops-sidenav" [mode]="narrow()?'over':'side'"
+        [opened]="!narrow() || mobileOpen()" (openedChange)="drawerChanged($event)">
+      <div class="ops-nav-layout">
+        <a routerLink="/dashboard" class="ops-brand" aria-label="Autopilot AI home" cdkFocusInitial>
+          <span class="studio-mark" aria-hidden="true">A</span><span class="ops-drawer-only">Autopilot AI</span>
+        </a>
+        <mat-nav-list aria-label="Main navigation" class="ops-route-list">
+          @for (group of navigation; track group.heading; let last = $last) {
+            <span class="ops-nav-heading ops-drawer-only">{{group.heading}}</span>
+              @for (item of group.items; track item.route) {
+                <a mat-list-item class="ops-nav-item" [routerLink]="['/',item.route]" routerLinkActive="is-active"
+                    ariaCurrentWhenActive="page" (click)="narrow() && mobileOpen.set(false)">
+                  <span class="ops-nav-link"><app-operations-icon [name]="item.route" /><span>{{item.name}}</span></span>
+                </a>
+              }
+            @if(!last){<mat-divider />}
+          }
+        </mat-nav-list>
+        <span class="ops-environment" [attr.aria-label]="cloud()?'Cloud demo':'Local workspace'">
+          <i aria-hidden="true"></i><span class="ops-drawer-only">{{cloud()?'Cloud demo':'Local workspace'}}</span>
+        </span>
+      </div>
+    </mat-sidenav>
+    <mat-sidenav-content>
+      <header class="ops-toolbar">
+        <div class="ops-bar-leading">
+          @if(narrow()){
+            <button #menuButton matIconButton type="button" [attr.aria-label]="mobileOpen()?'Close navigation':'Open navigation'"
+                aria-controls="autopilot-navigation" [attr.aria-expanded]="mobileOpen()" (click)="drawer.toggle(undefined, 'keyboard')">
+              <app-operations-icon name="menu" />
+            </button>
+          }
+          <span class="ops-crumb">{{workspaceName()}} <span class="ops-crumb-divider" aria-hidden="true">/</span> <strong>{{pageName()}}</strong></span>
+        </div>
+        <div class="ops-bar-actions">
+          @if(cloud()){<span class="ops-badge">Cloud demo</span>}@else{
+            <button matButton="outlined" class="ops-context-toggle"
+                [attr.aria-label]="'Change workspace and channel: '+workspaceName()+' / '+profileName()"
+                type="button" (click)="showContext(contextPicker)" aria-haspopup="dialog">
+              <span class="ops-context-name">{{profileName()}}</span><app-operations-icon name="chevron" />
+            </button>
+            <span class="ops-badge" [class.ops-badge-positive]="hasConnection()" role="status">{{connection()}}</span>
+          }
+        </div>
+      </header>
+      <main class="ops-content" [class.ops-content-wide]="view()==='studio'" tabindex="-1" id="autopilot-main" #content>
+        <ng-content />
+      </main>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+</div>
+
+<ng-template #contextPicker>
+  <h2 mat-dialog-title>Change workspace and channel</h2>
+  <mat-dialog-content class="ops-context-fields">
+    <mat-form-field appearance="outline">
+      <mat-label>Workspace</mat-label>
+      <select matNativeControl [ngModel]="workspace()" (ngModelChange)="workspaceChanged.emit($event)" [disabled]="!workspaces().length">
+        @if(!workspaces().length){<option [ngValue]="null">No workspace</option>}
+        @for(w of workspaces();track w.id){<option [ngValue]="w.id">{{w.name}}</option>}
+      </select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Channel profile</mat-label>
+      <select matNativeControl [ngModel]="profile()" (ngModelChange)="profileChanged.emit($event)" [disabled]="!profiles().length">
+        @if(!profiles().length){<option [ngValue]="null">No channel profile</option>}
+        @for(c of profiles();track c.id){<option [ngValue]="c.id">{{c.name}}</option>}
+      </select>
+    </mat-form-field>
+    <p class="ops-context-current">Selected profile: <strong>{{profileName()}}</strong></p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <a matButton routerLink="/channels" mat-dialog-close>Manage profiles</a>
+    <button matButton="filled" mat-dialog-close type="button">Done</button>
+  </mat-dialog-actions>
+</ng-template>

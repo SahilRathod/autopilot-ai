@@ -1,36 +1,6 @@
-<div class="studio-shell">
-  <a href="#autopilot-main" class="studio-skip" (click)="skipToMain($event)">Skip to content</a>
-  @if (mobileOpen()) {<button class="studio-backdrop" type="button" aria-label="Close navigation" (click)="closeNav()"></button>}
-  <aside id="autopilot-navigation" class="studio-nav" [class.is-open]="mobileOpen()">
-    <a routerLink="/dashboard" class="studio-brand"><span class="studio-mark" aria-hidden="true">A</span><span>Autopilot AI</span></a>
-    <div class="studio-nav-label">Creator workspace</div>
-    <nav aria-label="Main navigation">
-      @for (item of items; track item[0]) {
-        <a [routerLink]="['/',item[0]]" routerLinkActive="is-active" ariaCurrentWhenActive="page"><span class="autopilot-icon" aria-hidden="true">{{item[2]}}</span>{{item[1]}}</a>
-      }
-    </nav>
-    <div class="autopilot-local"><span aria-hidden="true"></span> {{cloudDemo?'Cloud demo':'Local preview'}}</div>
-  </aside>
-  <main class="studio-main" tabindex="-1" id="autopilot-main">
-    <header class="studio-header">
-      <button class="studio-mobile-button" type="button" aria-label="Toggle navigation" aria-controls="autopilot-navigation" [attr.aria-expanded]="mobileOpen()" (click)="sidebar.toggleMobileOpen()">☰</button>
-      @if(cloudDemo){<div class="autopilot-top-select"><strong>Creator workspace</strong></div><span class="studio-demo-tag">Cloud demo · No publishing</span>}@else{
-      <div class="autopilot-top-select">
-        <label><span>Workspace</span>
-          <select [ngModel]="workspace()" (ngModelChange)="changeWorkspace($event)" [disabled]="!workspaces().length" aria-label="Workspace">
-            @if(!workspaces().length){<option [ngValue]="null">No workspace</option>}
-            @for(w of workspaces();track w.id){<option [ngValue]="w.id">{{w.name}}</option>}
-          </select>
-        </label>
-        <label><span>Channel profile</span>
-          <select [ngModel]="channel()" (ngModelChange)="changeChannel($event)" [disabled]="!channels().length" aria-label="Channel profile">
-            @if(!channels().length){<option [ngValue]="null">No profile</option>}
-            @for(c of channels();track c.id){<option [ngValue]="c.id">{{c.name}}</option>}
-          </select>
-        </label>
-      </div>
-      <span class="studio-demo-tag">YouTube · Read only</span>}
-    </header>
+<app-operations-shell [cloud]="cloudDemo" [view]="view()" [workspaces]="workspaces()" [profiles]="channels()"
+  [workspace]="workspace()" [profile]="channel()" [connection]="connectionState()" [hasConnection]="connected()"
+  (workspaceChanged)="changeWorkspace($event)" (profileChanged)="changeChannel($event)">
     <router-outlet />
     @if(cloudDemo){<app-cloud-workspace [view]="view()" />}@else{
     @if(error()){
@@ -41,49 +11,8 @@
     }
     @if(message() && (view()==='dashboard'||view()==='youtube')){<p class="studio-notice" role="status">{{message()}}</p>}
     @if(view()==='dashboard'){
-      <div class="studio-heading"><div>
-        <div class="autopilot-kicker">Creator workspace / Dashboard</div>
-        <h1>Channel dashboard</h1><p>Check your channel totals and decide what to work on next.</p>
-      </div>
-        @if(connected()){
-          <button matButton="filled" type="button" (click)="refresh()" [disabled]="busy()">{{busy()?'Refreshing…':'Refresh channel totals'}}</button>
-        }@else if(!busy()){
-          <a class="studio-button" routerLink="/youtube">Set up YouTube</a>
-        }
-      </div>
-      <div class="studio-grid">
-        <section class="studio-card span8" aria-label="YouTube channel metrics">
-          <div class="autopilot-section-label">Source: YouTube Data API</div><h2>Channel totals</h2>
-          <div class="studio-metrics autopilot-metrics">
-            <div><span class="metric-icon purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4m-2-11a4 4 0 0 1 0 8"/><circle cx="9" cy="8" r="4"/></svg></span><div><small>Subscribers</small><strong>{{number(data()?.channel?.subscribers)}}</strong></div></div>
-            <div><span class="metric-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><div><small>Channel views</small><strong>{{number(data()?.channel?.views)}}</strong></div></div>
-            <div><span class="metric-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></span><div><small>Public videos</small><strong>{{number(data()?.channel?.public_videos)}}</strong></div></div>
-          </div>
-          @if(!data()){<p>{{connected()?'Refresh to fetch current totals. No sample values are shown.':'Connect a channel to see totals.'}}</p>}
-          @else{<p>Last fetched {{data()?.fetched_at | date:'medium'}}. A dash means YouTube did not supply the value.</p>}
-        </section>
-        <section class="studio-card span4" aria-label="What to do next">
-          <div class="autopilot-section-label">Next step</div>
-          @if(connected()){
-            <h2>Review your performance</h2>
-            <p>Use your channel’s Analytics report to see views, watch time and subscriber changes.</p>
-            <a class="autopilot-text-link" routerLink="/reports">Open Reports →</a>
-          }@else{
-            <h2>Connect your channel</h2>
-            <p>Link a YouTube channel to see live totals and start reviewing performance.</p>
-          }
-        </section>
-        <section class="studio-card span6">
-          <h2>Find your next video idea</h2>
-          <p>Search recent public videos as references for original content.</p>
-          <a class="autopilot-text-link" routerLink="/studio">Open Studio →</a>
-        </section>
-        <section class="studio-card span6">
-          <h2>Review your uploads</h2>
-          <p>See your recent videos, visibility and engagement in the YouTube tab.</p>
-          <a class="autopilot-text-link" routerLink="/youtube">Open YouTube →</a>
-        </section>
-      </div>
+      <app-operations-dashboard [selected]="channel()!==null" [link]="link()" [data]="data()" [busy]="busy()"
+        [connection]="connectionState()" (sync)="refresh()" />
     }@else if(view()==='youtube'){
       <div class="studio-heading"><div>
         <div class="autopilot-kicker">Creator workspace / YouTube</div>
@@ -272,5 +201,4 @@
     }
     }
     <footer class="studio-footer"><span>Autopilot AI · {{cloudDemo?'Cloud demo':'Local preview'}}</span><span>No uploads or publishing in this milestone</span></footer>
-  </main>
-</div>
+</app-operations-shell>

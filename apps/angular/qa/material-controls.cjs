@@ -12,7 +12,12 @@ assert.match(template,/<button matButton="filled" type="submit"[^>]*>[^<]*Search
 assert.match(template,/<button matButton="filled" type="button"[^>]*>[^<]*Load 28-day report/);
 assert.match(template,/<mat-progress-bar[^>]*aria-label="Searching YouTube references"/);
 assert.match(template,/<mat-progress-bar[^>]*aria-label="Loading channel report"/);
-for (const metric of ['Subscribers','Channel views','Public videos']) {
-  assert.match(template,new RegExp('<svg[^>]*>[\\s\\S]*?</svg></span><div><small>'+metric+'</small>'));
+const dashboard = component('operations-dashboard.component.html');
+const metrics = component('operations-dashboard.component.ts');
+const icons = component('operations-icon.component.ts');
+assert.match(dashboard,/<app-operations-icon \[name\]="item.icon"/);
+assert.match(icons,/<svg[^>]* viewBox="0 0 24 24"/);
+for (const [label,icon] of [['Subscribers','channels'],['Lifetime views','views'],['Public videos','youtube']]) {
+  assert.ok(metrics.includes(`{label:'${label}', icon:'${icon}'`));
 }
 console.log('PASS: scoped Angular Material controls, labeled loading progress and SVG metric icons.');

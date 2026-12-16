@@ -2,28 +2,27 @@ import { LocalEditorComponent } from './local-editor.component';
 import { CloudWorkspaceComponent } from './cloud-workspace.component';
 import { cloudDemo } from './demo-mode';
 import { DatePipe } from '@angular/common';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SidebarService } from './core/services/sidebar.service';
+import { OperationsShellComponent } from './operations-shell.component';
+import { OperationsDashboardComponent } from './operations-dashboard.component';
 import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
 
 @Component({
-  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterLinkActive,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,MatProgressBarModule,LocalEditorComponent],
+  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,MatProgressBarModule,OperationsShellComponent,OperationsDashboardComponent,LocalEditorComponent],
   templateUrl:'./autopilot.component.html',
 })
 export class AutopilotComponent {
   private router=inject(Router);
   private route=inject(ActivatedRoute);
   private api=inject(YouTubeApi).api;
-  sidebar=inject(SidebarService);
   readonly cloudDemo=cloudDemo;
   readonly view=signal('dashboard');
-  readonly items=[['dashboard','Dashboard','⌂'],['youtube','YouTube','▷'],['studio','Studio','◇'],['reports','Reports','≡'],['scheduler','Scheduler','▦'],['channels','Channels','◉']] as const;
   readonly milestones:Record<string,{title:string;body:string;list:string[]}>={
     scheduler:{title:'Upload scheduler',body:'A Kanban board for approved content, not an automatic upload switch.',list:['Planned','In Studio','Ready for review','Scheduled','Published','Failed / Retry']},
   };
@@ -56,26 +55,26 @@ export class AutopilotComponent {
   readonly error=signal('');
   readonly authorization=signal('');
   readonly message=signal('');
-  readonly mobileOpen=signal(false);
   readonly forgetOffer=signal(false);
   readonly number=metric;
   readonly connected=computed(()=>this.link()?.connected===true);
+  readonly connectionState=computed(()=>{
+    if(this.connected())return 'YouTube read only';
+    if(this.busy()&&!this.link())return 'Checking connection';
+    if(this.error()&&!this.link())return 'Status unavailable';
+    return this.channel()?'Not linked':'No channel';
+  });
   private sequence=0;
   setupName=''; profileName=''; niche='';
   constructor(){
     this.router.events.pipe(filter(x=>x instanceof NavigationEnd),takeUntilDestroyed()).subscribe(()=>{
       this.view.set(this.route.firstChild?.snapshot.data['view']??'dashboard');
-      this.closeNav();
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
       this.studioMode.set(params.get('tab')==='research'?'references':'local');
     });
-    this.sidebar.isMobileOpen$.pipe(takeUntilDestroyed()).subscribe(v=>this.mobileOpen.set(v));
     if(!cloudDemo)void this.reload();
   }
-  skipToMain(event:Event){event.preventDefault();document.getElementById('autopilot-main')?.focus();}
-  closeNav(){this.sidebar.setMobileOpen(false);}
-  @HostListener('document:keydown.escape') escape(){this.closeNav();}
   private errorText(e:unknown){return e instanceof Error ? e.message : 'Unexpected request failure.';}
   private clearSelection(){this.link.set(null);this.discovery.set(null);this.searchedTopic.set('');this.discoveryTopic='';this.data.set(null);this.report.set(null);this.reportAuth.set('');this.reportNotice.set('');this.authorization.set('');this.forgetOffer.set(false);this.message.set('');this.error.set('');}
   private async execute(task:(id:number)=>Promise<void>, action:'search'|'report'|null=null){
