@@ -8,7 +8,7 @@ const ts = require('typescript');
 (async()=>{
   await import('@angular/compiler');
   const {createEnvironmentInjector,runInInjectionContext}=await import('@angular/core');
-  const {ActivatedRoute,Router}=await import('@angular/router');
+  const {ActivatedRoute,Router,convertToParamMap}=await import('@angular/router');
   const {BehaviorSubject,Subject}=await import('rxjs');
   const names=[];
   const transpile=(source,name)=>{
@@ -24,6 +24,7 @@ const ts = require('typescript');
     const apiFile=transpile(read('youtube-api'),'api');
     const source=read('autopilot.component')
       .replace("import { CloudWorkspaceComponent } from './cloud-workspace.component';",'class CloudWorkspaceComponent {}')
+      .replace("import { LocalEditorComponent } from './local-editor.component';",'class LocalEditorComponent {}')
       .replace("import { cloudDemo } from './demo-mode';",'const cloudDemo = true;')
       .replace("import { SidebarService } from './core/services/sidebar.service';",'export class SidebarService {}')
       .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
@@ -48,7 +49,7 @@ const ts = require('typescript');
     };
     injector=createEnvironmentInjector([
       {provide:Router,useValue:{events:new Subject()}},
-      {provide:ActivatedRoute,useValue:{}},
+      {provide:ActivatedRoute,useValue:{queryParamMap:new BehaviorSubject(convertToParamMap({}))}},
       {provide:SidebarService,useValue:{isMobileOpen$:new BehaviorSubject(false)}},
       {provide:YouTubeApi,useValue:{api}}
     ]);

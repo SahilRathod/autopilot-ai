@@ -1,6 +1,6 @@
 # Autopilot AI · Angular milestone 1
 
-Dashboard, YouTube connection and Channels use the approved Materio-styled TailAdmin Angular shell. The Windows build also has a read-only YouTube Analytics report. Studio can search recent public YouTube video references via the existing read-only channel connection. Local editing and the Scheduler remain planned in this build. The distinct static cloud build has sample reports, browser-local trimming and draft planning, and a creator-provided footage/audio rights checklist; it cannot authorize YouTube or upload anything. The local pilot leaves Firebase Hosting, Firestore rules and the existing Windows render task untouched.
+Dashboard, YouTube connection and Channels use the approved Materio-styled TailAdmin Angular shell. The Windows build also has a read-only YouTube Analytics report. Studio supports a local timeline editor and recent public YouTube reference search. The live upload scheduler remains planned in this build. The distinct static cloud build has sample reports, browser-local trimming and draft planning, and a creator-provided footage/audio rights checklist; it cannot authorize YouTube or upload anything. The local pilot leaves Firebase Hosting, Firestore rules and the existing Windows render task untouched.
 
 ## Windows preview
 
@@ -20,9 +20,14 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 
 Dashboard is the channel overview: refresh public totals, then jump to Reports or Studio. YouTube is where you connect or disconnect, sync the selected profile, and inspect recent uploads. Both views share the same live snapshot without duplicating the uploads table or totals cards.
 
-## Local trim foundation
+## Timeline-first local Studio
 
-The backend can persist a reviewed trim against a registered local asset and render it through the existing approved-job queue. Manual selections survive scene rescans; the worker checks the source hash and rejects changed files. This slice requires a footage permission declaration and mutes source audio. It is not a copyright detector. The manual workflow is covered by a synthetic middle-segment render test but is not yet exposed in Angular Studio.
+1. Select the local workspace and channel profile. Put footage you own or have permission to use in the repository’s `media/raw` directory. Use a browser-compatible MP4 or WebM and ensure FFmpeg and FFprobe are on PATH for the preview process.
+2. Open **Studio → Local editor** and register the filename. Play or scrub the source, mark the in/out points or enter the times directly, then play the selection to check it. Choose one range of 0.1–120 seconds and a vertical or landscape export.
+3. Confirm your footage rights and select **Render local MP4**. Source audio is excluded; this declaration is not an automated copyright check.
+4. When ready, reopen or save the MP4 under **Saved exports**, including after reload. The preview processes only approved local Studio jobs; no upload starts. Do not retry while another encoder still owns an unresolved export claim.
+
+Manual selections survive scene rescans. The renderer verifies the original source’s fingerprint and refuses changed footage. The selected channel profile scopes the local asset and export lists. The editor requires the same local preview; do not expose it on a network or copy local creator data into the hosted demo.
 
 ## Component library
 

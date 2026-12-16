@@ -129,14 +129,17 @@ def recover():
         _recover()
 
 
-def run_once():
+def run_once(*, selected_job_id=None):
     initialize()
     with worker_lock():
-        _recover()
+        if selected_job_id is None:
+            _recover()
         with core.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("""SELECT * FROM render_tasks WHERE state='pending'
-                              ORDER BY created_at,job_id LIMIT 1""").fetchone()
+                              AND (? IS NULL OR job_id=?)
+                              ORDER BY created_at,job_id LIMIT 1""",
+                             (selected_job_id, selected_job_id)).fetchone()
             if row is None:
                 return None
             job_id = row["job_id"]

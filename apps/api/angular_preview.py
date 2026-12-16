@@ -1,7 +1,10 @@
 """Opt-in loopback host for the Angular milestone; never bind to a network interface."""
 from contextlib import asynccontextmanager
+import logging
+import sqlite3
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI, Request
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -9,7 +12,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 from starlette.staticfiles import StaticFiles
 
 from app import platform_core, youtube_connection
-from apps.api import main, youtube_routes
+from apps.api import angular_timeline, main, youtube_routes
 
 
 def begin_read_only(w, c, upgrading):
@@ -26,6 +29,7 @@ def authorize_analytics(request: Request, w: int, c: int, body: youtube_routes.E
 
 
 BUILD = Path(__file__).resolve().parents[1] / "angular" / "dist" / "ng-tailadmin" / "browser"
+logger = logging.getLogger(__name__)
 UI_ROUTES = {"", "dashboard", "youtube", "channels", "studio", "reports", "scheduler"}
 
 
@@ -33,7 +37,26 @@ UI_ROUTES = {"", "dashboard", "youtube", "channels", "studio", "reports", "sched
 async def lifespan(_app):
     platform_core.initialize()
     youtube_connection.initialize()
-    yield
+
+    async def resume_timeline():
+        while True:
+            try:
+                await anyio.to_thread.run_sync(angular_timeline.resume_one)
+            except sqlite3.OperationalError as exc:
+                # Extended SQLite codes retain their primary result in the low byte.
+                if getattr(exc, "sqlite_errorcode", 0) & 0xff not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    raise
+                logger.warning("Studio queue database busy; retrying after a delay")
+                await anyio.sleep(4)
+            else:
+                await anyio.sleep(2)
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(resume_timeline)
+        try:
+            yield
+        finally:
+            group.cancel_scope.cancel()
 
 
 app = FastAPI(title="Autopilot Angular preview", docs_url=None, redoc_url=None,
@@ -57,6 +80,9 @@ for path, endpoint, method in (
 ):
     app.add_api_route(path, endpoint, methods=[method],
                       status_code=201 if endpoint in {main.create_workspace, main.create_channel} else 200)
+
+
+app.include_router(angular_timeline.router)
 
 
 class AngularFiles(StaticFiles):

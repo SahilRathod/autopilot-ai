@@ -1,3 +1,4 @@
+import { LocalEditorComponent } from './local-editor.component';
 import { CloudWorkspaceComponent } from './cloud-workspace.component';
 import { cloudDemo } from './demo-mode';
 import { DatePipe } from '@angular/common';
@@ -12,7 +13,7 @@ import { SidebarService } from './core/services/sidebar.service';
 import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
 
 @Component({
-  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterLinkActive,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,MatProgressBarModule],
+  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterLinkActive,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,MatProgressBarModule,LocalEditorComponent],
   templateUrl:'./autopilot.component.html',
 })
 export class AutopilotComponent {
@@ -33,6 +34,11 @@ export class AutopilotComponent {
   readonly link=signal<LinkStatus|null>(null);
   readonly data=signal<Snapshot|null>(null);
   readonly discovery=signal<Discovery|null>(null);
+  readonly studioMode=signal<'local'|'references'>('local');
+  readonly editorScope=computed(()=>{
+    const workspace=this.workspace(),channel=this.channel();
+    return workspace===null||channel===null ? [] : [{workspace,channel,key:workspace+':'+channel}];
+  });
   readonly searchedTopic=signal('');
   discoveryTopic='';
   discoveryDays:7|30=7;
@@ -60,6 +66,9 @@ export class AutopilotComponent {
     this.router.events.pipe(filter(x=>x instanceof NavigationEnd),takeUntilDestroyed()).subscribe(()=>{
       this.view.set(this.route.firstChild?.snapshot.data['view']??'dashboard');
       this.closeNav();
+    });
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
+      this.studioMode.set(params.get('tab')==='research'?'references':'local');
     });
     this.sidebar.isMobileOpen$.pipe(takeUntilDestroyed()).subscribe(v=>this.mobileOpen.set(v));
     if(!cloudDemo)void this.reload();
@@ -117,6 +126,10 @@ export class AutopilotComponent {
       this.data.set(snapshot);
       this.message.set('YouTube data refreshed.');
     });
+  }
+  setStudioMode(mode:'local'|'references'){
+    if(this.studioMode()===mode)return;
+    void this.router.navigate([],{relativeTo:this.route,queryParams:{tab:mode==='references'?'research':'edit'},queryParamsHandling:'merge'});
   }
   searchReferences(){
     const w=this.workspace(),c=this.channel(),q=this.discoveryTopic.trim(),days=this.discoveryDays;

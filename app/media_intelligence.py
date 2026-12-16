@@ -262,11 +262,14 @@ def save_manual_trim(workspace_id, channel_id, asset_id, start, end, *, footage_
         raise ValueError("Confirm you own or have permission to use this footage")
     record = asset(workspace_id, channel_id, asset_id)
     if (type(start) not in (int, float) or type(end) not in (int, float)
-            or not 0 <= start < end <= record["duration_seconds"]
-            or not 0.1 <= end - start <= 120):
+            or not 0 <= start < end <= record["duration_seconds"]):
         raise ValueError("Invalid trim: choose in-file bounds and a duration of 0.1–120 seconds")
-    _validated_source(record)
     duration = end - start
+    # Decimal endpoints can subtract a few floating-point bits below a valid edge.
+    if not 0.1 - 1e-10 <= duration <= 120 + 1e-10:
+        raise ValueError("Invalid trim: choose in-file bounds and a duration of 0.1–120 seconds")
+    duration = min(120.0, max(0.1, duration))
+    _validated_source(record)
     with core.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         found = db.execute("""SELECT c.id FROM media_candidates c JOIN manual_media_trims t ON t.candidate_id=c.id

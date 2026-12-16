@@ -133,9 +133,25 @@
     }@else if(view()==='studio'){
       <div class="studio-heading"><div>
         <div class="autopilot-kicker">Creator workspace / Studio</div>
-        <h1>Studio</h1><p>Find public YouTube videos to use as references for your own work.</p>
-      </div><span class="studio-chip">Reference search</span></div>
-      <section class="studio-card" aria-label="YouTube reference search" [attr.aria-busy]="busy()">
+        <h1>Studio</h1><p>Make a clip from footage you can use.</p>
+      </div><span class="studio-chip">Local editing</span></div>
+      <div class="autopilot-actions mb-3" role="group" aria-label="Studio mode">
+        <button type="button" [matButton]="studioMode()==='local' ? 'filled' : 'outlined'" [attr.aria-pressed]="studioMode()==='local'"
+          aria-controls="studio-local-panel" (click)="setStudioMode('local')">Local editor</button>
+        <button type="button" [matButton]="studioMode()==='references' ? 'filled' : 'outlined'" [attr.aria-pressed]="studioMode()==='references'"
+          aria-controls="studio-references-panel" (click)="setStudioMode('references')">YouTube references</button>
+      </div>
+      <div id="studio-local-panel" [hidden]="studioMode()!=='local'">
+        @for (scope of editorScope(); track scope.key) {
+          <app-local-editor [workspace]="scope.workspace" [channel]="scope.channel" [active]="studioMode()==='local'" />
+        } @empty {
+          <section class="studio-card" aria-label="Local editor setup">
+            <h2>Local editor</h2><p>Select a channel profile to organize your footage. YouTube sign-in is not needed for local edits.</p>
+            <a class="studio-button studio-button-quiet" routerLink="/channels">Open channel profiles</a>
+          </section>
+        }
+      </div>
+      <section id="studio-references-panel" [hidden]="studioMode()!=='references'" class="studio-card" aria-label="YouTube reference search" [attr.aria-busy]="busy()">
         <h2>Find video references</h2>
         <p>Search recent public videos by topic. YouTube ranks the results by view count, not by how quickly views are growing.</p>
         @if(!connected()){
