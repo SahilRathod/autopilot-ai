@@ -7,6 +7,7 @@ assert.match(t, /\[hidden\]/);
 assert.match(t, /Connect YouTube on Windows/);
 assert.doesNotMatch(t, /startConnect\(|accounts\.google\.com|127\.0\.0\.1/);
 const local = fs.readFileSync('src/app/autopilot.component.html','utf8');
-assert.match(local, /@if\(view\(\)==='youtube'\)\{[\s\S]+\(click\)="startConnect\(\)"/);
+const yt = local.split("}@else if(view()==='youtube'){")[1].split("}@else if(view()==='studio'){")[0];
+assert.match(yt, /\(click\)="startConnect\(\)"/);
 assert.equal(local.match(/\(click\)="startConnect\(\)"/g).length,1);
 console.log('PASS: Windows setup disclosure is keyboard-operable and cloud has no authentication or local API action.');

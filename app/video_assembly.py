@@ -140,6 +140,7 @@ def prepare_job(workspace_id, channel_id, job_id, candidate_ids, quality="fast",
         raise ValueError("Choose 1–8 distinct clip candidate IDs in playback order")
     initialize()
     media._channel(workspace_id, channel_id)
+    media.initialize()
     media_pipeline.initialize()
     with core.connect() as db:
         job = db.execute("""
@@ -156,14 +157,21 @@ def prepare_job(workspace_id, channel_id, job_id, candidate_ids, quality="fast",
         for candidate_id in candidate_ids:
             row = db.execute("""
                 SELECT c.id, c.start_seconds, c.duration_seconds,
-                       m.filename, m.sha256, m.file_bytes, m.audio_codec
+                       m.filename, m.sha256, m.file_bytes, m.audio_codec,
+                       t.source_sha256 AS reviewed_sha256
                 FROM media_candidates c JOIN media_assets m ON m.id=c.asset_id
+                LEFT JOIN manual_media_trims t ON t.candidate_id=c.id
                 WHERE c.id=? AND c.workspace_id=? AND c.channel_id=?
                   AND m.workspace_id=? AND m.channel_id=?
             """, (candidate_id, workspace_id, channel_id,
                   workspace_id, channel_id)).fetchone()
             if row is None:
                 raise ValueError("Clip candidate not found in the selected channel")
+            if row["reviewed_sha256"] is not None:
+                if row["reviewed_sha256"] != row["sha256"]:
+                    raise ValueError("Reviewed trim no longer matches its imported source")
+                if audio_mode != "mute":
+                    raise ValueError("Manual trims must mute source audio until audio rights are recorded")
             rows.append(dict(row))
     total = sum(row["duration_seconds"] for row in rows)
     if not math.isfinite(total) or total <= 0 or total > (180 if job["format"] == "short" else 1800):

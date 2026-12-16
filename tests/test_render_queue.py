@@ -176,6 +176,53 @@ class RenderQueueTests(unittest.TestCase):
         self.assertTrue(output.is_file())
         assembly.validate_output(output, "short", "fast", "soft", 2)
 
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg unavailable")
+    def test_manual_middle_trim_survives_rescan_and_renders_correct_frames(self):
+        source = editor.RAW / "color-timeline.mp4"
+        inputs = [arg for color in ("red", "lime", "blue")
+                  for arg in ("-f", "lavfi", "-i", f"color={color}:s=160x90:r=30:d=1")]
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error", *inputs,
+                        "-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]", "-map", "[v]",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source)], check=True, timeout=30)
+        a = media.import_media(self.w, self.c, source.name)
+        with self.assertRaisesRegex(ValueError, "permission"):
+            media.save_manual_trim(self.w, self.c, a["id"], 1.2, 1.8, footage_confirmed=False)
+        trim = media.save_manual_trim(self.w, self.c, a["id"], 1.2, 1.8, footage_confirmed=True)
+        self.assertEqual(trim["source_sha256"], a["sha256"])
+        self.assertNotIn(trim["id"], [x["id"] for x in media.candidates(self.w, self.c, a["id"])])
+        media.scan_media(self.w, self.c, a["id"], clip_seconds=2, max_scan_seconds=3)
+        self.assertEqual(media.manual_trims(self.w, self.c, a["id"])[0]["id"], trim["id"])
+        self.approve()
+        with self.assertRaisesRegex(ValueError, "mute"):
+            queue.enqueue(self.w, self.c, self.job, [trim["id"]])
+        queue.enqueue(self.w, self.c, self.job, [trim["id"]], audio_mode="mute")
+        result = queue.run_once()
+        self.assertEqual(result["state"], "ready", result)
+        output = assembly.export_file(self.w, self.c, self.job)
+        decoded = subprocess.check_output(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(output),
+            "-vf", "crop=2:2,scale=1:1", "-threads", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            timeout=30)
+        self.assertIn(len(decoded), (17*3, 18*3, 19*3))  # Re-encoding can move the cut by one output frame.
+        for r,g,b in zip(decoded[::3], decoded[1::3], decoded[2::3]):
+            self.assertGreater(g, 140)
+            self.assertLess(max(r,b), 100)
+
+    def test_manual_trim_rejects_changed_source_and_bad_windows(self):
+        a = media.assets(self.w, self.c)[0]
+        for start,end in ((float("nan"),5),(-1,5),(5,5),(0,21),(True,5)):
+            with self.assertRaises(ValueError):
+                media.save_manual_trim(self.w,self.c,a["id"],start,end,footage_confirmed=True)
+        with self.assertRaises(ValueError):
+            media.save_manual_trim(self.other,self.other_c,a["id"],1,2,footage_confirmed=True)
+        trim=media.save_manual_trim(self.w,self.c,a["id"],1,2,footage_confirmed=True)
+        self.approve()
+        queue.enqueue(self.w,self.c,self.job,[trim["id"]],audio_mode="mute")
+        (editor.RAW/"game.mp4").write_bytes(b"replacement")
+        with patch.object(assembly,"render_assembled_video") as render:
+            self.assertEqual(queue.run_once()["state"],"failed")
+            render.assert_not_called()
+        self.assertEqual(assembly.exports(self.w,self.c),[])
+
     def test_recovery_marks_already_committed_export_ready(self):
         self.approve()
         self.enqueue()

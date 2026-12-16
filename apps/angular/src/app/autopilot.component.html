@@ -40,52 +40,18 @@
       </div>
     }
     @if(message() && (view()==='dashboard'||view()==='youtube')){<p class="studio-notice" role="status">{{message()}}</p>}
-    @if(view()==='dashboard'||view()==='youtube'){
+    @if(view()==='dashboard'){
       <div class="studio-heading"><div>
-        <div class="autopilot-kicker">Creator workspace / {{view()==='dashboard'?'Dashboard':'YouTube'}}</div>
-        <h1>{{view()==='dashboard'?'Channel dashboard':'YouTube connection'}}</h1>
-        <p>{{view()==='dashboard'?'Your channel overview and latest uploads.':'Choose your channel and sync read-only YouTube data.'}}</p>
+        <div class="autopilot-kicker">Creator workspace / Dashboard</div>
+        <h1>Channel dashboard</h1><p>Check your channel totals and decide what to work on next.</p>
       </div>
-      @if(connected() && view()==='dashboard'){<button type="button" class="studio-button" (click)="refresh()" [disabled]="busy()">{{busy()?'Checking…':'Refresh YouTube data'}}</button>}
+        @if(connected()){
+          <button matButton="filled" type="button" (click)="refresh()" [disabled]="busy()">{{busy()?'Refreshing…':'Refresh channel totals'}}</button>
+        }@else if(!busy()){
+          <a class="studio-button" routerLink="/youtube">Set up YouTube</a>
+        }
       </div>
       <div class="studio-grid">
-        @if(view()==='youtube'){
-          <section class="studio-card autopilot-full">
-            <h2>Connection controls</h2>
-            <p>Google handles consent in a separate tab. This app requests read-only access to YouTube channel data.</p>
-            @if(!channel()&&!busy()){<a class="autopilot-text-link" routerLink="/channels">Add or select a channel profile</a>}
-            @else if(link()&&!link()?.windows_supported){<p>Open this build on Windows to connect.</p>}
-            @else if(link()&&!link()?.configured){<p>Set up the Google Desktop OAuth client on Windows to enable the Connect YouTube button.</p>}
-            <div class="autopilot-actions">
-              @if(!authorization()&&!connected()&&link()?.configured&&link()?.windows_supported){
-                <button type="button" class="studio-button" (click)="startConnect()" [disabled]="busy()">Connect YouTube</button>
-              }
-              @if(authorization()){<a class="studio-button" [href]="authorization()" target="_blank" rel="noopener noreferrer">Continue with Google ↗</a>}
-              @if(channel()){<button type="button" class="studio-button" [class.studio-button-quiet]="!connected()" (click)="refresh()" [disabled]="busy()">{{connected()?'Refresh YouTube data':'Check connection'}}</button>}
-              @if(connected()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink()" [disabled]="busy()">Disconnect</button>}
-              @if(forgetOffer()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink(true)" [disabled]="busy()">Remove local link only</button>}
-            </div>
-            @if(authorization()){<p>After consent, return here and choose <strong>Check connection</strong>. If you cancel, you can start again.</p>}
-          </section>
-        }
-        <section class="studio-card span4" aria-label="Connection status">
-          <div class="autopilot-section-label">Connection</div>
-          @if(connected()){
-            <h2>{{link()?.channel?.title || 'YouTube channel linked'}}</h2>
-            @if(link()?.channel;as ch){
-              @if(channelLink(ch.id);as url){<a class="autopilot-text-link" [href]="url" target="_blank" rel="noopener noreferrer">Open channel on YouTube ↗</a>}
-            }
-            <div class="autopilot-status"><span class="studio-chip green">Linked</span><span>Read-only in this app</span></div>
-            <p>Last successful sync: {{data() ? (data()?.fetched_at | date:'medium') : 'Not yet in this session'}}</p>
-          } @else {
-            <h2>{{busy()?'Checking connection…':'Not connected'}}</h2>
-            @if(!channel()){<p>Set up or select a local channel profile first.</p><a class="autopilot-text-link" routerLink="/channels">Open Channels →</a>}
-            @else if(link()&&!link()?.windows_supported){<p>Google authorization is available on your Windows laptop.</p>}
-            @else if(link()&&!link()?.configured){<p>The Google Desktop OAuth client is not configured on this laptop. See the setup guide.</p>}
-            @else if(link()){<p>Use your Google account to consent to YouTube read-only access.</p>}
-          }
-          @if(view()==='dashboard'){<a class="studio-button" routerLink="/youtube">Open YouTube</a>}
-        </section>
         <section class="studio-card span8" aria-label="YouTube channel metrics">
           <div class="autopilot-section-label">Source: YouTube Data API</div><h2>Channel totals</h2>
           <div class="studio-metrics autopilot-metrics">
@@ -94,7 +60,57 @@
             <div><span class="metric-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></span><div><small>Public videos</small><strong>{{number(data()?.channel?.public_videos)}}</strong></div></div>
           </div>
           @if(!data()){<p>{{connected()?'Refresh to fetch current totals. No sample values are shown.':'Connect a channel to see totals.'}}</p>}
-          @else{<p>Totals come from YouTube. A dash means YouTube did not supply the value.</p>}
+          @else{<p>Last fetched {{data()?.fetched_at | date:'medium'}}. A dash means YouTube did not supply the value.</p>}
+        </section>
+        <section class="studio-card span4" aria-label="What to do next">
+          <div class="autopilot-section-label">Next step</div>
+          @if(connected()){
+            <h2>Review your performance</h2>
+            <p>Use your channel’s Analytics report to see views, watch time and subscriber changes.</p>
+            <a class="autopilot-text-link" routerLink="/reports">Open Reports →</a>
+          }@else{
+            <h2>Connect your channel</h2>
+            <p>Link a YouTube channel to see live totals and start reviewing performance.</p>
+          }
+        </section>
+        <section class="studio-card span6">
+          <h2>Find your next video idea</h2>
+          <p>Search recent public videos as references for original content.</p>
+          <a class="autopilot-text-link" routerLink="/studio">Open Studio →</a>
+        </section>
+        <section class="studio-card span6">
+          <h2>Review your uploads</h2>
+          <p>See your recent videos, visibility and engagement in the YouTube tab.</p>
+          <a class="autopilot-text-link" routerLink="/youtube">Open YouTube →</a>
+        </section>
+      </div>
+    }@else if(view()==='youtube'){
+      <div class="studio-heading"><div>
+        <div class="autopilot-kicker">Creator workspace / YouTube</div>
+        <h1>YouTube connection</h1><p>Manage read-only access and view the selected channel’s latest uploads.</p>
+      </div></div>
+      <div class="studio-grid">
+        <section class="studio-card autopilot-full" aria-label="YouTube connection controls">
+          <h2>Connection controls</h2>
+          @if(link()?.channel;as ch){
+            <div class="autopilot-status"><span class="studio-chip green">Linked</span><strong>{{ch.title}}</strong></div>
+            <p>Last successful sync: {{data() ? (data()?.fetched_at | date:'medium') : 'Not yet in this session'}}.</p>
+            @if(channelLink(ch.id);as url){<a class="autopilot-text-link" [href]="url" target="_blank" rel="noopener noreferrer">Open channel on YouTube ↗</a>}
+          }
+          <p>Google handles consent in a separate tab. This app requests read-only access to YouTube channel data.</p>
+          @if(!channel()&&!busy()){<a class="autopilot-text-link" routerLink="/channels">Add or select a channel profile</a>}
+          @else if(link()&&!link()?.windows_supported){<p>Open this build on Windows to connect.</p>}
+          @else if(link()&&!link()?.configured){<p>Set up the Google Desktop OAuth client on Windows to enable the Connect YouTube button.</p>}
+          <div class="autopilot-actions">
+            @if(!authorization()&&!connected()&&link()?.configured&&link()?.windows_supported){
+              <button type="button" class="studio-button" (click)="startConnect()" [disabled]="busy()">Connect YouTube</button>
+            }
+            @if(authorization()){<a class="studio-button" [href]="authorization()" target="_blank" rel="noopener noreferrer">Continue with Google ↗</a>}
+            @if(channel()){<button type="button" class="studio-button" [class.studio-button-quiet]="!connected()" (click)="refresh()" [disabled]="busy()">{{connected()?'Refresh YouTube data':'Check connection'}}</button>}
+            @if(connected()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink()" [disabled]="busy()">Disconnect</button>}
+            @if(forgetOffer()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink(true)" [disabled]="busy()">Remove local link only</button>}
+          </div>
+          @if(authorization()){<p>After consent, return here and choose <strong>Check connection</strong>. If you cancel, you can start again.</p>}
         </section>
         <section class="studio-card studio-table-card autopilot-full">
           <h2>Latest uploads</h2>

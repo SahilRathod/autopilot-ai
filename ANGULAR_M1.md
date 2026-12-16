@@ -16,6 +16,14 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 
 7. In Studio, search for a topic and choose 7 or 30 days. Results are recent public YouTube references ranked by view count, not a trend forecast. Links do not download media or grant reuse rights.
 
+## Dashboard and YouTube
+
+Dashboard is the channel overview: refresh public totals, then jump to Reports or Studio. YouTube is where you connect or disconnect, sync the selected profile, and inspect recent uploads. Both views share the same live snapshot without duplicating the uploads table or totals cards.
+
+## Local trim foundation
+
+The backend can persist a reviewed trim against a registered local asset and render it through the existing approved-job queue. Manual selections survive scene rescans; the worker checks the source hash and rejects changed files. This slice requires a footage permission declaration and mutes source audio. It is not a copyright detector. The manual workflow is covered by a synthetic middle-segment render test but is not yet exposed in Angular Studio.
+
 ## Component library
 
 Angular Material 22.1.4 matches the starter’s Angular CDK 22.1.4. Studio search and Reports use Material buttons and labeled progress bars. Component colors and spacing are scoped to the existing Materio-style shell. Dashboard metric icons are inline SVGs and need no external font. No second dashboard theme is loaded.

@@ -51,6 +51,11 @@ def initialize():
             reason TEXT NOT NULL CHECK(reason IN ('opening_segment', 'scene_change')),
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS manual_media_trims (
+            candidate_id INTEGER PRIMARY KEY REFERENCES media_candidates(id) ON DELETE CASCADE,
+            source_sha256 TEXT NOT NULL,
+            declared_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE INDEX IF NOT EXISTS idx_media_candidates_scope
             ON media_candidates(workspace_id, channel_id, asset_id, id);
         """)
@@ -245,8 +250,51 @@ def candidates(workspace_id, channel_id, asset_id):
     with core.connect() as db:
         return [dict(row) for row in db.execute("""
             SELECT * FROM media_candidates
-            WHERE workspace_id=? AND channel_id=? AND asset_id=? ORDER BY id
+            WHERE workspace_id=? AND channel_id=? AND asset_id=?
+              AND NOT EXISTS (SELECT 1 FROM manual_media_trims t WHERE t.candidate_id=media_candidates.id)
+            ORDER BY id
         """, (workspace_id, channel_id, asset_id))]
+
+
+def save_manual_trim(workspace_id, channel_id, asset_id, start, end, *, footage_confirmed):
+    """Persist creator-selected boundaries. This foundation exports without source audio."""
+    if footage_confirmed is not True:
+        raise ValueError("Confirm you own or have permission to use this footage")
+    record = asset(workspace_id, channel_id, asset_id)
+    if (type(start) not in (int, float) or type(end) not in (int, float)
+            or not 0 <= start < end <= record["duration_seconds"]
+            or not 0.1 <= end - start <= 120):
+        raise ValueError("Invalid trim: choose in-file bounds and a duration of 0.1–120 seconds")
+    _validated_source(record)
+    duration = end - start
+    with core.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        found = db.execute("""SELECT c.id FROM media_candidates c JOIN manual_media_trims t ON t.candidate_id=c.id
+            WHERE c.asset_id=? AND c.workspace_id=? AND c.channel_id=? AND c.start_seconds=? AND c.duration_seconds=?
+              AND t.source_sha256=?""",
+            (asset_id, workspace_id, channel_id, start, duration, record["sha256"])).fetchone()
+        if found is None:
+            # Keep the old scene-scan schema; the companion row marks this as a manual selection.
+            candidate_id = db.execute("""INSERT INTO media_candidates
+                (asset_id,workspace_id,channel_id,start_seconds,duration_seconds,reason)
+                VALUES(?,?,?,?,?,'opening_segment')""",
+                (asset_id, workspace_id, channel_id, start, duration)).lastrowid
+            db.execute("INSERT INTO manual_media_trims(candidate_id, source_sha256) VALUES(?,?)",
+                       (candidate_id, record["sha256"]))
+        else:
+            candidate_id = found["id"]
+    return {"id":candidate_id, "asset_id":asset_id, "start_seconds":start,
+            "duration_seconds":duration, "source_sha256":record["sha256"]}
+
+
+def manual_trims(workspace_id, channel_id, asset_id):
+    asset(workspace_id, channel_id, asset_id)
+    with core.connect() as db:
+        return [dict(row) for row in db.execute("""SELECT c.id,c.asset_id,c.start_seconds,
+            c.duration_seconds,t.source_sha256,t.declared_at
+            FROM media_candidates c JOIN manual_media_trims t ON t.candidate_id=c.id
+            WHERE c.workspace_id=? AND c.channel_id=? AND c.asset_id=? ORDER BY c.id""",
+            (workspace_id, channel_id, asset_id))]
 
 
 def scan_media(workspace_id, channel_id, asset_id, clip_seconds=30,
@@ -282,7 +330,8 @@ def scan_media(workspace_id, channel_id, asset_id, clip_seconds=30,
     with core.connect() as db:
         # SQLite transaction ensures a scan replaces candidates atomically.
         db.execute("""DELETE FROM media_candidates
-                      WHERE workspace_id=? AND channel_id=? AND asset_id=?""",
+                      WHERE workspace_id=? AND channel_id=? AND asset_id=?
+                        AND NOT EXISTS (SELECT 1 FROM manual_media_trims t WHERE t.candidate_id=media_candidates.id)""",
                    (workspace_id, channel_id, asset_id))
         db.executemany("""INSERT INTO media_candidates
             (asset_id,workspace_id,channel_id,start_seconds,duration_seconds,reason)
@@ -303,6 +352,7 @@ def render_candidate(workspace_id, channel_id, candidate_id, job_id):
             FROM media_candidates c JOIN media_assets m ON c.asset_id=m.id
             WHERE c.id=? AND c.workspace_id=? AND c.channel_id=?
               AND m.workspace_id=? AND m.channel_id=?
+              AND NOT EXISTS (SELECT 1 FROM manual_media_trims t WHERE t.candidate_id=c.id)
         """, (candidate_id, workspace_id, channel_id, workspace_id, channel_id)).fetchone()
         job = db.execute("""SELECT id FROM production_jobs
                             WHERE id=? AND workspace_id=? AND channel_id=? AND state='approved'""",

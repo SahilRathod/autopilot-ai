@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const html = fs.readFileSync(path.join(__dirname,'../src/app/autopilot.component.html'),'utf8');
+const overviewStart = html.indexOf("@if(view()==='dashboard'){");
+const youtubeStart = html.indexOf("}@else if(view()==='youtube'){");
+const studioStart = html.indexOf("}@else if(view()==='studio'){");
+assert.ok(overviewStart >= 0 && youtubeStart > overviewStart && studioStart > youtubeStart);
+const overview = html.slice(overviewStart,youtubeStart);
+const youtube = html.slice(youtubeStart,studioStart);
+assert.match(overview,/<h2>Channel totals<\/h2>/);
+assert.match(overview,/routerLink="\/reports"/);
+assert.match(overview,/routerLink="\/studio"/);
+assert.doesNotMatch(overview,/Latest uploads|Connection controls|Observed activity/);
+assert.match(youtube,/<h2>Connection controls<\/h2>/);
+assert.match(youtube,/<h2>Latest uploads<\/h2>/);
+assert.doesNotMatch(youtube,/Channel totals|autopilot-metrics/);
+console.log('PASS: Dashboard owns totals and workflow shortcuts; YouTube owns connection and uploads.');
