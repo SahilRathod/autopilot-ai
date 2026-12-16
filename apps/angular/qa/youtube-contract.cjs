@@ -42,6 +42,8 @@ const ts = require('typescript');
     u.searchParams.append('scope',read);
     assert.throws(()=>consentUrl(u.href,true));
     assert.equal(metric(null),'—');assert.equal(metric('0'),'0');assert.equal(metric('123456'),'1,23,456');
+    assert.equal(metric('9007199254740993'),'9,00,71,99,25,47,40,993');
+    assert.equal(metric(12.5),'12.5');
     const failing=client(async()=>new Response(JSON.stringify({detail:'Google request failed'}),{status:503}));
     await assert.rejects(()=>failing.snapshot(7,9),/Google request failed/);
     const offline=client(async()=>{throw Error('offline');});

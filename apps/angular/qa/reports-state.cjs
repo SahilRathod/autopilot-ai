@@ -28,6 +28,7 @@ const ts = require('typescript');
       .replace("import { cloudDemo } from './demo-mode';",'const cloudDemo = true;')
       .replace("import { OperationsShellComponent } from './operations-shell.component';",'class OperationsShellComponent {}')
       .replace("import { OperationsDashboardComponent } from './operations-dashboard.component';",'class OperationsDashboardComponent {}')
+      .replace("import { YouTubeLibraryComponent } from './youtube-library.component';",'class YouTubeLibraryComponent {}')
       .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
     const {AutopilotComponent}=await import(pathToFileURL(transpile(source,'component')));
     const {YouTubeApi}=await import(pathToFileURL(apiFile));

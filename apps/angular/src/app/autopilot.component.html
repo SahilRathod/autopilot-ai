@@ -14,50 +14,48 @@
       <app-operations-dashboard [selected]="channel()!==null" [link]="link()" [data]="data()" [busy]="busy()"
         [connection]="connectionState()" (sync)="refresh()" />
     }@else if(view()==='youtube'){
-      <div class="studio-heading"><div>
-        <div class="autopilot-kicker">Creator workspace / YouTube</div>
-        <h1>YouTube connection</h1><p>Manage read-only access and view the selected channel’s latest uploads.</p>
-      </div></div>
-      <div class="studio-grid">
-        <section class="studio-card autopilot-full" aria-label="YouTube connection controls">
-          <h2>Connection controls</h2>
-          @if(link()?.channel;as ch){
-            <div class="autopilot-status"><span class="studio-chip green">Linked</span><strong>{{ch.title}}</strong></div>
-            <p>Last successful sync: {{data() ? (data()?.fetched_at | date:'medium') : 'Not yet in this session'}}.</p>
-            @if(channelLink(ch.id);as url){<a class="autopilot-text-link" [href]="url" target="_blank" rel="noopener noreferrer">Open channel on YouTube ↗</a>}
+      <div class="yt-page">
+        <div class="studio-heading"><div>
+          <div class="autopilot-kicker">Creator workspace / YouTube</div>
+          <h1>YouTube library</h1><p>Browse recent uploads and review video details for the selected channel.</p>
+        </div>
+          @if(connected()){
+            <button type="button" matButton="filled" (click)="refresh()" [disabled]="busy()">{{busy()?'Syncing…':'Sync YouTube data'}}</button>
           }
-          <p>Connect once with Google for read-only access to YouTube channel data and Analytics. This app cannot upload or manage videos.</p>
-          @if(!channel()&&!busy()){<a class="autopilot-text-link" routerLink="/channels">Add or select a channel profile</a>}
-          @else if(link()&&!link()?.windows_supported){<p>Open this build on Windows to connect.</p>}
-          @else if(link()&&!link()?.configured){<p>Set up the Google Desktop OAuth client on Windows to enable the Connect YouTube button.</p>}
-          <div class="autopilot-actions">
-            @if(!authorization()&&!connected()&&link()?.configured&&link()?.windows_supported){
-              <button type="button" class="studio-button" (click)="startConnect()" [disabled]="busy()">Connect YouTube</button>
+        </div>
+        <section class="yt-connection" aria-label="YouTube connection summary">
+          <div class="yt-identity"><span class="metric-icon purple" aria-hidden="true">▶</span><div><small>{{connected()?'Connected channel':'YouTube connection'}}</small><strong>{{link()?.channel?.title || connectionState()}}</strong></div></div>
+          <div><small>App access</small><strong>{{connected()?'Read only':'Not linked'}}</strong></div>
+          <div><small>Last successful sync</small><strong>{{(data()?.fetched_at | date:'medium') || 'Not fetched this session'}}</strong></div>
+          <div><small>Source</small><strong>YouTube Data API</strong></div>
+          <button matButton="outlined" type="button" (click)="connectionSettingsOverride.set(!connectionSettingsVisible())" [attr.aria-expanded]="connectionSettingsVisible()" aria-controls="youtube-settings">Connection settings</button>
+        </section>
+          <section class="yt-settings" id="youtube-settings" aria-labelledby="youtube-settings-heading" [hidden]="!connectionSettingsVisible()">
+            <h2 id="youtube-settings-heading">Connection controls</h2>
+            <p>Connect once with Google for read-only access to YouTube channel data and Analytics. This app cannot upload or manage videos.</p>
+            @if(connected()){
+              <p>{{link()?.analytics_authorized?'Read-only Analytics access is linked.':'Analytics isn’t linked. You can authorize it separately on Reports.'}}</p>
+              @if(channelLink(link()?.channel?.id ?? '');as url){<a class="autopilot-text-link" [href]="url" target="_blank" rel="noopener noreferrer">Open channel on YouTube ↗</a>}
             }
-            @if(authorization()){<a class="studio-button" [href]="authorization()" target="_blank" rel="noopener noreferrer">Continue with Google ↗</a>}
-            @if(channel()){<button type="button" class="studio-button" [class.studio-button-quiet]="!connected()" (click)="refresh()" [disabled]="busy()">{{connected()?'Refresh YouTube data':'Check connection'}}</button>}
-            @if(connected()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink()" [disabled]="busy()">Disconnect</button>}
-            @if(forgetOffer()){<button type="button" class="studio-button studio-button-quiet" (click)="removeLink(true)" [disabled]="busy()">Remove local link only</button>}
-          </div>
-          @if(authorization()){<p>After consent, return here and choose <strong>Check connection</strong>. If you cancel, you can start again.</p>}
-        </section>
-        <section class="studio-card studio-table-card autopilot-full">
-          <h2>Latest uploads</h2>
-          @if(data();as d){
-            @if(d.videos.length){
-              <div class="studio-table-wrap" tabindex="0" role="region" aria-label="Recent YouTube videos">
-                <table><thead><tr><th scope="col">Video</th><th scope="col">Published</th><th scope="col">Visibility</th><th scope="col">Views</th><th scope="col">Likes</th><th scope="col">Comments</th></tr></thead>
-                <tbody>
-                @for(v of d.videos;track v.id){<tr>
-                  <th scope="row">@if(videoLink(v.id);as url){<a [href]="url" target="_blank" rel="noopener noreferrer">{{v.title}} ↗</a>}@else { {{v.title}} }</th>
-                  <td>{{v.published_at?(v.published_at|date:'mediumDate'):'—'}}</td><td>{{v.privacy||'—'}}</td><td>{{number(v.views)}}</td><td>{{number(v.likes)}}</td><td>{{number(v.comments)}}</td>
-                </tr>}
-                </tbody></table>
-              </div>
-              @if(d.more_uploads){<p class="autopilot-empty">Showing recent uploads only.</p>}
-            }@else{<p class="autopilot-empty">YouTube returned no recent uploads for this channel.</p>}
-          }@else{<p class="autopilot-empty">{{busy()?'Checking the local connection…':'No snapshot yet. Connect and refresh to show your videos.'}}</p>}
-        </section>
+            @if(!channel()&&!busy()){<a class="autopilot-text-link" routerLink="/channels">Add or select a channel profile</a>}
+            @else if(link()&&!link()?.windows_supported){<p>Open this build on Windows to connect.</p>}
+            @else if(link()&&!link()?.configured){<p>Set up the Google Desktop OAuth client on Windows to enable the Connect YouTube button.</p>}
+            <div class="autopilot-actions">
+              @if(!authorization()&&!connected()&&link()?.configured&&link()?.windows_supported){
+                <button type="button" matButton="filled" (click)="startConnect()" [disabled]="busy()">Connect YouTube</button>
+              }
+              @if(authorization()){<a matButton="filled" [href]="authorization()" target="_blank" rel="noopener noreferrer">Continue with Google ↗</a>}
+              @if(channel()&&!connected()){<button type="button" matButton="outlined" (click)="refresh()" [disabled]="busy()">Check connection</button>}
+              @if(connected()){<button type="button" matButton="outlined" (click)="removeLink()" [disabled]="busy()">Disconnect</button>}
+              @if(forgetOffer()){<button type="button" matButton="outlined" (click)="removeLink(true)" [disabled]="busy()">Remove local link only</button>}
+            </div>
+            @if(authorization()){<p>After consent, return here and choose <strong>Check connection</strong>. If you cancel, you can start again.</p>}
+          </section>
+        @for(scope of editorScope();track scope.key){
+          <app-youtube-library [data]="data()" [busy]="busy()" [connected]="connected()" />
+        }@empty{
+          <app-youtube-library [data]="null" [busy]="busy()" [connected]="false" />
+        }
       </div>
     }@else if(view()==='studio'){
       <div class="studio-heading"><div>

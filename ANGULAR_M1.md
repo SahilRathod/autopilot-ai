@@ -20,6 +20,8 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 
 Dashboard is the channel overview: refresh public totals, then jump to Reports or Studio. YouTube is where you connect or disconnect, sync the selected profile, and inspect recent uploads. Both views share the same live snapshot without duplicating the uploads table or totals cards.
 
+In **YouTube → Sync YouTube data**, the library shows up to 50 uploads from the selected channel. Search titles, filter by visibility and video date, or sort the fetched rows. Open **Details** for the full description, tags, video ID, duration, metrics, and available YouTube metadata. The inspector sits beside the table on desktop and opens as a dialog on smaller screens. A missing thumbnail or value is not replaced with invented data. **Connection settings** contains the existing Google consent and disconnect controls; video details are read-only.
+
 ## Timeline-first local Studio
 
 1. Select the local workspace and channel profile. Put footage you own or have permission to use in the repository’s `media/raw` directory. Use a browser-compatible MP4 or WebM and ensure FFmpeg and FFprobe are on PATH for the preview process.

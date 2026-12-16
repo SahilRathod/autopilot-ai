@@ -48,6 +48,68 @@ class InsightsTests(unittest.TestCase):
         self.assertNotIn("secret",json.dumps(result))
         self.assertEqual(fetch.call_args_list[1].args[2]["playlistId"],"UU-owner")
 
+    def test_upload_detail_projection_preserves_original_values_and_adds_no_calls(self):
+        thumb = "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg"
+        scheduled = "2030-12-11T06:00:00Z"
+        with patch.object(insights,"_get",side_effect=[
+            {"items":[{"id":"UC-owner","contentDetails":{"relatedPlaylists":{"uploads":"UU-owner"}}}]},
+            {"items":[{"contentDetails":{"videoId":"abcdefghijk"}}]},
+            {"items":[{"id":"abcdefghijk","snippet":{"channelId":"UC-owner","title":"Title",
+                "description":"A description\nwith line breaks and https://example.com", "tags":["tag one","🎮"],
+                "categoryId":"20","thumbnails":{"maxres":{"url":thumb}}},
+                "statistics":{"viewCount":"0","dislikeCount":"2"},
+                "status":{"privacyStatus":"private","uploadStatus":"processed","publishAt":scheduled},
+                "contentDetails":{"duration":"PT1M3S","definition":"hd","caption":"false"},
+                "player":{"embedHtml":"excluded"},"fileDetails":{"fileName":"excluded"}}]}
+        ]) as fetch:
+            video=insights.snapshot(self.w,self.c)["videos"][0]
+        self.assertEqual(fetch.call_count,3)
+        self.assertEqual(fetch.call_args.args[2]["part"],"snippet,statistics,status,contentDetails")
+        self.assertEqual(video,{
+            "id":"abcdefghijk","title":"Title","published_at":None,"privacy":"private",
+            "views":"0","likes":None,"comments":None,"duration":"PT1M3S","thumbnail_url":thumb,
+            "description":"A description\nwith line breaks and https://example.com","tags":["tag one","🎮"],
+            "category_id":"20","definition":"hd","captions":False,"upload_status":"processed",
+            "publish_at":scheduled})
+
+    def test_malformed_optional_values_do_not_hide_video_and_thumbnail_falls_back(self):
+        safe="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"
+        with patch.object(insights,"_get",side_effect=[
+            {"items":[{"id":"UC-owner","statistics":None,"contentDetails":{"relatedPlaylists":{"uploads":"UU-owner"}}}]},
+            {"items":[{"contentDetails":None},{"contentDetails":{"videoId":[]}},{"contentDetails":{"videoId":"abcdefghijk"}}]},
+            {"items":[{"id":[],"snippet":None},{"id":"abcdefghijk","snippet":{"channelId":"UC-owner",
+                "description":"","tags":[],"categoryId":{},"thumbnails":{
+                    "maxres":{"url":"https://i.ytimg.com.evil.invalid/vi/abcdefghijk/maxresdefault.jpg"},
+                    "standard":{"url":"https://i.ytimg.com/vi/wrongid1234/sddefault.jpg"},
+                    "high":{"url":safe}}},
+                "statistics":None,"status":{"privacyStatus":"public","uploadStatus":[],"publishAt":"2030-12-11T06:00:00Z"},
+                "contentDetails":{"duration":[],"definition":"invalid","caption":True}}]}
+        ]) as fetch:
+            video=insights.snapshot(self.w,self.c)["videos"][0]
+        self.assertEqual(fetch.call_count,3)
+        self.assertEqual(video["thumbnail_url"],safe)
+        self.assertEqual(video["description"],"")
+        self.assertEqual(video["tags"],[])
+        for field in ("duration","views","category_id","definition","captions","upload_status","publish_at"):
+            self.assertIsNone(video[field],field)
+
+    def test_detail_limits_and_unsafe_thumbnail_variations(self):
+        snippet={"description":"x"*5001, "tags":["x"*501], "thumbnails":{
+            "maxres":{"url":"https://user@i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg"},
+            "standard":{"url":"https://i.ytimg.com:444/vi/abcdefghijk/sddefault.jpg"},
+            "high":{"url":"http://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"},
+            "medium":{"url":"https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg#fragment"},
+            "default":{"url":"https://i.ytimg.com/vi/abcdefghijk/../default.jpg"}}}
+        with patch.object(insights,"_get",side_effect=[
+            {"items":[{"id":"UC-owner","contentDetails":{"relatedPlaylists":{"uploads":"UU-owner"}}}]},
+            {"items":[{"contentDetails":{"videoId":"abcdefghijk"}}]},
+            {"items":[{"id":"abcdefghijk","snippet":{"channelId":"UC-owner",**snippet}}]}
+        ]):
+            video=insights.snapshot(self.w,self.c)["videos"][0]
+        self.assertEqual(len(video["description"]),5000)
+        self.assertIsNone(video["tags"])
+        self.assertIsNone(video["thumbnail_url"])
+
     def test_identity_mismatch_and_unlinked_channel_fail_closed(self):
         with patch.object(insights,"_get",return_value={"items":[{"id":"wrong"}]}) as fetch:
             with self.assertRaises(ValueError):

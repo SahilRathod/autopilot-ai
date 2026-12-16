@@ -6,7 +6,12 @@ export interface LinkStatus {
   configured:boolean; windows_supported:boolean; connected:boolean; analytics_authorized:boolean; upload_authorized:boolean; manage_authorized:boolean;
   channel: null | { id:string; title:string; subscriber_count:Count; video_count:Count; view_count:Count };
 }
-export interface Video { id:string; title:string; published_at:string|null; privacy:string|null; views:Count; likes:Count; comments:Count }
+export interface Video {
+  id:string; title:string; published_at:string|null; privacy:string|null; views:Count; likes:Count; comments:Count;
+  duration?:string|null; thumbnail_url?:string|null; description?:string|null; tags?:string[]|null;
+  category_id?:string|null; definition?:'hd'|'sd'|null; captions?:boolean|null;
+  upload_status?:'deleted'|'failed'|'processed'|'rejected'|'uploaded'|null; publish_at?:string|null;
+}
 export interface Snapshot {
   fetched_at:string; channel:{id:string; title:string; subscribers:Count; views:Count; public_videos:Count};
   videos:Video[]; more_uploads:boolean;
@@ -72,7 +77,8 @@ export function consentUrl(value:string, analytics=false):string {
 }
 export function metric(v:Count|undefined):string {
   if(v===null||v===undefined||String(v).trim()===''||!Number.isFinite(Number(v))) return '—';
-  return new Intl.NumberFormat('en-IN').format(Number(v));
+  const value=typeof v==='string' && /^[0-9]{1,20}$/.test(v) ? BigInt(v) : Number(v);
+  return new Intl.NumberFormat('en-IN').format(value);
 }
 @Injectable({providedIn:'root'})
 export class YouTubeApi { readonly api = client(); }

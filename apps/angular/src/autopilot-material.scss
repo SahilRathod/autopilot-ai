@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 
 // Keep Material controls inside the existing creator shell, not a second app theme.
-.studio-shell, .ops-context-dialog {
+.studio-shell, .ops-context-dialog, .youtube-video-dialog {
   @include mat.theme((color: mat.$violet-palette, density: 0));
   @include mat.button-overrides((
     filled-container-color: var(--studio-action),
@@ -18,7 +18,7 @@
     track-height: 4px,
   ));
 
-  .ops-toolbar, app-operations-dashboard {
+  .ops-toolbar, app-operations-dashboard, .yt-page, .mobile-inspector {
     @include mat.button-overrides((
       outlined-container-shape: 8px,
       outlined-outline-color: var(--studio-field),
@@ -29,6 +29,15 @@
     @include mat.divider-overrides((color: var(--studio-line)));
   }
 
+  .yt-page .filters {
+    @include mat.form-field-overrides((
+      container-height: 44px,
+      container-vertical-padding: 10px,
+      outlined-outline-color: var(--studio-field),
+      outlined-container-shape: 8px,
+    ));
+    .mat-mdc-input-element { min-height: 24px; padding: 0; }
+  }
   app-operations-dashboard {
     .ops-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:var(--studio-lav);color:var(--studio-action)}
     .ops-icon.green{background:#e1f5eb;color:#155938}
@@ -59,4 +68,35 @@
 
 @media (prefers-reduced-motion: reduce) {
   .studio-shell .studio-progress { display: none; } // Button still says Searching or Loading.
+}
+
+.yt-page .studio-heading h1 { font-size: clamp(28px, 3vw, 36px); }
+.yt-page .studio-heading button { flex: none; }
+.yt-connection {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) repeat(3,minmax(100px,.72fr)) auto;
+  gap: 10px 16px;
+  align-items: center;
+  padding: 12px 15px;
+  margin-bottom: 15px;
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+  border-radius: 13px;
+}
+.yt-connection small, .yt-connection strong { display: block; }
+.yt-connection small { color:var(--studio-muted);font-size:11px; }
+.yt-connection strong { font-size:13px;overflow-wrap:anywhere; }
+.yt-identity { display:flex;align-items:center;gap:9px;min-width:0; }
+.yt-identity .metric-icon { inline-size:34px;block-size:34px;flex:none; }
+.yt-settings { margin:0 0 15px;padding:14px 16px;background:var(--studio-paper);border:1px solid var(--studio-line);border-radius:10px; }
+.yt-settings[hidden] { display:none; }
+.yt-settings h2 { font-weight:700;margin-bottom:6px; }
+.yt-settings p { color:var(--studio-muted);font-size:13px;margin:4px 0 8px; }
+.youtube-video-dialog { @include mat.dialog-overrides((container-color: var(--studio-paper))); }
+.youtube-video-dialog .mat-mdc-dialog-content { color:var(--studio-ink); }
+.youtube-video-dialog :focus-visible { outline:2px solid var(--studio-action); outline-offset:2px; }
+@media (max-width:740px) {
+  .yt-connection { grid-template-columns:repeat(2,minmax(0,1fr));padding:12px; }
+  .yt-identity,.yt-connection button { grid-column:1/-1; }
+  .yt-connection button { justify-self:start; }
 }

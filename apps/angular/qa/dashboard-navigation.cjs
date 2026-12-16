@@ -15,8 +15,9 @@ assert.match(overview,/routerLink="\/studio" \[queryParams\]="\{tab:'research'\}
 assert.match(overview,/routerLink="\/studio" \[queryParams\]="\{tab:'edit'\}"/);
 assert.match(overview,/routerLink="\/scheduler"/);
 assert.doesNotMatch(overview,/<h2>Latest uploads|<h2>Connection controls|Observed activity/);
-assert.match(youtube,/<h2>Connection controls<\/h2>/);
-assert.match(youtube,/<h2>Latest uploads<\/h2>/);
+assert.match(youtube,/<h2[^>]*>Connection controls<\/h2>/);
+assert.match(youtube,/<app-youtube-library/);
+assert.match(read('youtube-library.component.html'),/<h2[^>]*>Recent uploads<\/h2>/);
 assert.doesNotMatch(youtube,/Channel totals|autopilot-metrics/);
 const shell = read('operations-shell.component.html');
 assert.match(shell,/<mat-sidenav[\s>]/);

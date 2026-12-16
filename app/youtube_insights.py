@@ -1,6 +1,7 @@
 """Read-only, on-demand YouTube Data API insights. No local analytics cache."""
 from datetime import datetime, timezone, timedelta
 import re
+from urllib.parse import urlsplit
 
 from app import youtube_connection as yt
 
@@ -30,37 +31,113 @@ def _items(data):
     return items
 
 
+def _object(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value, limit):
+    return value[:limit] if isinstance(value, str) else None
+
+
+def _count(value):
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,20}", value):
+        return value
+    if type(value) is int and 0 <= value < 2**64:
+        return value
+    return None
+
+
+def _timestamp(value):
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        value,
+    ):
+        return None
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return value
+
+
+def _thumbnail(thumbnails, video):
+    """Use the provider URL only for this video's image on a known YouTube CDN."""
+    for key in ("maxres", "standard", "high", "medium", "default"):
+        value = _object(_object(thumbnails).get(key)).get("url")
+        if not isinstance(value, str) or not re.fullmatch(r"[!-~]{1,2048}", value):
+            continue
+        try:
+            url = urlsplit(value)
+        except ValueError:
+            continue
+        if (url.scheme == "https" and url.netloc in ("i.ytimg.com", "img.youtube.com")
+                and "#" not in value and "\\" not in value
+                and re.fullmatch(rf"/(?:vi|vi_webp)/{re.escape(video)}/[A-Za-z0-9_-]+\.(?:jpg|webp)", url.path)):
+            return value
+    return None
+
+
+def _details(item, snippet):
+    video = item["id"]
+    stats = _object(item.get("statistics"))
+    status = _object(item.get("status"))
+    content = _object(item.get("contentDetails"))
+    privacy = status.get("privacyStatus")
+    upload = status.get("uploadStatus")
+    category = snippet.get("categoryId")
+    tags = snippet.get("tags")
+    if (not isinstance(tags, list) or len(tags) > 500 or any(not isinstance(t, str) for t in tags)
+            or sum(len(t) + (2 if " " in t else 0) for t in tags) + max(0, len(tags) - 1) > 500):
+        tags = None
+    duration = content.get("duration")
+    caption = content.get("caption")
+    definition = content.get("definition")
+    return {
+        "id": video, "title": _text(snippet.get("title"), 100) or "Untitled",
+        "published_at": _timestamp(snippet.get("publishedAt")),
+        "privacy": privacy if privacy in ("private", "unlisted", "public") else None,
+        "views": _count(stats.get("viewCount")), "likes": _count(stats.get("likeCount")),
+        "comments": _count(stats.get("commentCount")),
+        "duration": duration if isinstance(duration, str) and re.fullmatch(
+            r"P(?=[0-9T])(?:[0-9]{1,8}D)?(?:T(?=[0-9])(?:[0-9]{1,8}H)?(?:[0-9]{1,8}M)?(?:[0-9]{1,8}S)?)?",
+            duration) else None,
+        "thumbnail_url": _thumbnail(snippet.get("thumbnails"), video),
+        "description": _text(snippet.get("description"), 5000), "tags": tags,
+        "category_id": category if isinstance(category, str) and re.fullmatch(r"[0-9]{1,10}", category) else None,
+        "definition": definition if definition in ("hd", "sd") else None,
+        "captions": True if caption == "true" else False if caption == "false" else None,
+        "upload_status": upload if upload in ("deleted", "failed", "processed", "rejected", "uploaded") else None,
+        "publish_at": _timestamp(status.get("publishAt")) if privacy == "private" else None,
+    }
+
+
 def snapshot(w, c):
     remote, access = _access(w, c)
     items = _items(_get(access, "channels", {"part":"snippet,statistics,contentDetails","mine":"true","maxResults":50}))
     if len(items) != 1 or items[0].get("id") != remote:
         raise ValueError("Linked channel identity could not be verified")
     owner = items[0]
-    stats = owner.get("statistics", {})
-    playlist = owner.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
-    if not playlist:
+    stats = _object(owner.get("statistics"))
+    playlist = _object(_object(owner.get("contentDetails")).get("relatedPlaylists")).get("uploads")
+    if not isinstance(playlist, str) or not playlist:
         raise RuntimeError("YouTube did not return the channel uploads playlist")
     listing = _get(access, "playlistItems", {"part":"contentDetails","playlistId":playlist,"maxResults":50})
-    ids = list(dict.fromkeys(item.get("contentDetails", {}).get("videoId") for item in _items(listing)))
-    ids = [v for v in ids if isinstance(v,str) and VIDEO_ID.fullmatch(v)][:50]
-    videos = []
+    ids = (_object(item.get("contentDetails")).get("videoId") for item in _items(listing))
+    ids = list(dict.fromkeys(v for v in ids if isinstance(v, str) and VIDEO_ID.fullmatch(v)))[:50]
+    by_id = {}
     if ids:
         data = _get(access, "videos", {"part":"snippet,statistics,status,contentDetails","id":",".join(ids)})
         for item in _items(data):
-            snippet = item.get("snippet", {})
-            if item.get("id") not in ids or snippet.get("channelId") != remote:
+            video = item.get("id")
+            snippet = _object(item.get("snippet"))
+            if video not in ids or snippet.get("channelId") != remote or video in by_id:
                 continue
-            s = item.get("statistics", {})
-            videos.append({"id":item["id"],"title":snippet.get("title","Untitled"),
-                "published_at":snippet.get("publishedAt"),"privacy":item.get("status",{}).get("privacyStatus"),
-                "views":s.get("viewCount"),"likes":s.get("likeCount"),"comments":s.get("commentCount"),
-                "duration":item.get("contentDetails",{}).get("duration")})
-        videos.sort(key=lambda v:ids.index(v["id"]))
+            by_id[video] = _details(item, snippet)
     return {"fetched_at":datetime.now(timezone.utc).isoformat(),
-            "channel":{"id":remote,"title":owner.get("snippet",{}).get("title",""),
-                "subscribers":None if stats.get("hiddenSubscriberCount") else stats.get("subscriberCount"),
-                "views":stats.get("viewCount"),"public_videos":stats.get("videoCount")},
-            "videos":videos,"more_uploads":bool(listing.get("nextPageToken"))}
+            "channel":{"id":remote,"title":_text(_object(owner.get("snippet")).get("title"), 100) or "",
+                "subscribers":None if stats.get("hiddenSubscriberCount") else _count(stats.get("subscriberCount")),
+                "views":_count(stats.get("viewCount")),"public_videos":_count(stats.get("videoCount"))},
+            "videos":[by_id[v] for v in ids if v in by_id],"more_uploads":bool(listing.get("nextPageToken"))}
 
 
 def comments(w, c, video):

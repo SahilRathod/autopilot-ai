@@ -1,0 +1,105 @@
+<div class="library-layout" [class.with-inspector]="!narrow() && activeVideo()">
+  <section class="library-panel" aria-labelledby="recent-uploads" [attr.aria-busy]="busy()">
+    <header class="panel-head">
+      <div><h2 id="recent-uploads" tabindex="-1">Recent uploads</h2><p>Search and filter the latest 50 uploads available to this connection.</p></div>
+      <span class="library-pill">Read only</span>
+    </header>
+    @if(data();as snapshot){
+      @if(snapshot.videos.length){
+        <form class="filters" aria-label="Filter recent uploads" (ngSubmit)="$event.preventDefault()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Search videos</mat-label><input matInput name="query" maxlength="100" type="search" placeholder="Title contains…" [ngModel]="filters().query" (ngModelChange)="filter('query',$event)" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Visibility</mat-label><select matNativeControl name="visibility" [ngModel]="filters().visibility" (ngModelChange)="filter('visibility',$event)">
+              <option value="all">All statuses</option><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option><option value="unknown">Not provided</option>
+            </select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Video date</mat-label><select matNativeControl name="date" [ngModel]="filters().date" (ngModelChange)="filter('date',$event)">
+              <option value="all">Any date</option><option value="7">Past 7 days</option><option value="30">Past 30 days</option>
+            </select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Sort by</mat-label><select matNativeControl name="sort" [ngModel]="filters().sort" (ngModelChange)="filter('sort',$event)">
+              <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="views">Most viewed</option>
+            </select>
+          </mat-form-field>
+          <button matButton="outlined" type="button" (click)="reset()">Reset</button>
+        </form>
+        @if(rows().length){
+          <table mat-table [dataSource]="rows()" aria-labelledby="recent-uploads">
+            <ng-container matColumnDef="video">
+              <th mat-header-cell *matHeaderCellDef scope="col">Video</th>
+              <td mat-cell *matCellDef="let v">
+                <div class="video-cell">
+                  <app-youtube-video-thumbnail [video]="v" />
+                  <div><strong>{{v.title}}</strong><small class="mobile-date">{{(v.published_at | date:'mediumDate') || 'Date not provided'}} · {{label(v.privacy)}}</small></div>
+                </div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="published"><th mat-header-cell *matHeaderCellDef scope="col">Video date</th><td mat-cell *matCellDef="let v">{{(v.published_at | date:'mediumDate') || '—'}}</td></ng-container>
+            <ng-container matColumnDef="privacy"><th mat-header-cell *matHeaderCellDef scope="col">Visibility</th><td mat-cell *matCellDef="let v"><span class="library-pill" [class.public]="v.privacy==='public'">{{v.privacy ? label(v.privacy) : '—'}}</span></td></ng-container>
+            <ng-container matColumnDef="views"><th mat-header-cell *matHeaderCellDef scope="col">Views</th><td mat-cell *matCellDef="let v">{{number(v.views)}}</td></ng-container>
+            <ng-container matColumnDef="likes"><th mat-header-cell *matHeaderCellDef scope="col">Likes</th><td mat-cell *matCellDef="let v">{{number(v.likes)}}</td></ng-container>
+            <ng-container matColumnDef="comments"><th mat-header-cell *matHeaderCellDef scope="col">Comments</th><td mat-cell *matCellDef="let v">{{number(v.comments)}}</td></ng-container>
+            <ng-container matColumnDef="details">
+              <th mat-header-cell *matHeaderCellDef scope="col">Details</th>
+              <td mat-cell *matCellDef="let v">
+                <button matButton="outlined" type="button" [attr.aria-label]="'Details for '+v.title" [attr.data-video-details-id]="v.id" [attr.aria-haspopup]="narrow()?'dialog':null"
+                   [attr.aria-pressed]="narrow()?null:activeVideo()?.id===v.id" (click)="select(v)">
+                   {{!narrow() && activeVideo()?.id===v.id ? 'Selected' : 'Details'}}
+                </button>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns:columns;" [class.selected-row]="!narrow() && activeVideo()?.id===row.id"></tr>
+          </table>
+        }@else{<p class="library-empty">No fetched uploads match these filters.</p>}
+        <footer class="library-foot" role="status">
+          <span>{{rows().length}} of {{snapshot.videos.length}} fetched · {{snapshot.more_uploads ? 'More uploads exist.' : 'No more uploads reported.'}}</span>
+          <span>A dash means not provided.</span>
+        </footer>
+      }@else{<p class="library-empty">YouTube returned no recent uploads for this channel.</p>}
+    }@else{<p class="library-empty">{{busy()?'Checking the local connection…':connected()?'Sync YouTube data to see your recent uploads.':'Connect a YouTube channel to see recent uploads.'}}</p>}
+  </section>
+  @if(!narrow()){
+    @if(activeVideo();as video){
+      <section class="library-panel inspector" aria-labelledby="selected-video">
+        <div class="panel-head"><h2 id="selected-video">Selected video</h2><button matButton="outlined" type="button" (click)="dismiss()">Close details</button></div>
+        <ng-container [ngTemplateOutlet]="videoDetails" [ngTemplateOutletContext]="{$implicit:video}" />
+      </section>
+    }
+  }
+</div>
+
+<ng-template #videoDialog>
+  <h2 mat-dialog-title>Selected video</h2>
+  <mat-dialog-content class="mobile-inspector">
+    @if(activeVideo();as video){<ng-container [ngTemplateOutlet]="videoDetails" [ngTemplateOutletContext]="{$implicit:video}" />}
+  </mat-dialog-content>
+  <mat-dialog-actions align="end"><button matButton="outlined" mat-dialog-close type="button">Close details</button></mat-dialog-actions>
+</ng-template>
+
+<ng-template #videoDetails let-v>
+  <div class="inspect-body">
+    <app-youtube-video-thumbnail [video]="v" />
+    <div class="inspector-title"><h3>{{v.title}}</h3><span class="library-pill" [class.public]="v.privacy==='public'">{{label(v.privacy)}}</span></div>
+    <p class="description">{{v.description===null || v.description===undefined ? 'Description not provided.' : v.description || 'No description.'}}</p>
+    <dl class="video-details">
+      <div><dt>{{v.privacy==='public'?'Published':'Video date'}}</dt><dd>{{(v.published_at | date:'medium') || 'Not provided'}}</dd></div>
+      <div><dt>Duration</dt><dd>{{duration(v.duration) || 'Not provided'}}</dd></div>
+      <div><dt>Views</dt><dd>{{number(v.views)}}</dd></div>
+      <div><dt>Likes</dt><dd>{{number(v.likes)}}</dd></div>
+      <div><dt>Comments</dt><dd>{{number(v.comments)}}</dd></div>
+      <div><dt>Category ID</dt><dd>{{v.category_id || 'Not provided'}}</dd></div>
+      <div><dt>Quality</dt><dd>{{v.definition?.toUpperCase() || 'Not provided'}}</dd></div>
+      <div><dt>Captions</dt><dd>{{v.captions===true ? 'Available' : v.captions===false ? 'Not available' : 'Not provided'}}</dd></div>
+      <div><dt>Upload status</dt><dd>{{label(v.upload_status)}}</dd></div>
+      <div><dt>Video ID</dt><dd>{{v.id}}</dd></div>
+      @if(v.publish_at){<div><dt>Scheduled by YouTube</dt><dd>{{v.publish_at | date:'medium'}}</dd></div>}
+      <div class="details-tags"><dt>Tags</dt><dd>{{v.tags===null || v.tags===undefined ? 'Not provided' : v.tags.length ? v.tags.join(', ') : 'None'}}</dd></div>
+    </dl>
+    @if(href(v.id);as url){<a matButton="text" [href]="url" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>}
+  </div>
+</ng-template>
