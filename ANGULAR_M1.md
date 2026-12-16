@@ -58,3 +58,10 @@ Angular Material 22.1.4 matches the starter’s Angular CDK 22.1.4. Studio searc
 - Channel creation starts with an official YouTube handoff and reconnect. Scheduling/publication are disabled in this milestone.
 
 References: https://developers.google.com/youtube/data/reference/rest/v3/search/list · https://developers.google.com/youtube/terms/developer-policies · https://support.google.com/youtube/answer/57407 · https://developers.google.com/youtube/create-channel
+
+### Experimental private upload review
+The Scheduler side inspector can review and approve an exact file in an isolated pilot.
+It is unavailable by default. The Angular preview doesn't start the upload worker or
+grant upload permission. A local plan is not a private transfer, and a private transfer
+never schedules a public release. See SCHEDULER_PRIVATE_QA.md for the offline test scope
+and remaining Windows / YouTube acceptance.

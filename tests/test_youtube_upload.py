@@ -101,6 +101,64 @@ class YouTubeUploadTests(unittest.TestCase):
             self.assertEqual(upload.run_once()["state"],"failed")
             initiate.assert_not_called()
 
+    def test_change_during_oauth_never_initiates_a_session(self):
+        self.authorize(True)
+        self.enqueue()
+
+        def refresh(*_args):
+            self.file.write_bytes(b"changed during authorization")
+            return "access"
+
+        with patch.object(yt,"refresh_access",side_effect=refresh), \
+             patch.object(yt,"read_channel",return_value=self.profile), \
+             patch.object(upload,"initiate") as initiate:
+            self.assertEqual(upload.run_once()["state"],"failed")
+            initiate.assert_not_called()
+
+    def test_verified_snapshot_not_live_path_supplies_resumed_bytes(self):
+        self.authorize(True)
+        self.enqueue()
+        original=self.file.read_bytes()
+        upload._update(self.job,encrypted_session=yt.protect(self.session))
+        identity_check=upload._ensure_source_identity
+
+        def replace_after_check(path,identity,*,has_session):
+            identity_check(path,identity,has_session=has_session)
+            checks.append(has_session)
+            if len(checks)==2:
+                path.write_bytes(b"!"*len(original))
+
+        checks=[]
+        with patch.object(yt,"refresh_access",return_value="access"), \
+             patch.object(yt,"read_channel",return_value=self.profile), \
+             patch.object(upload,"initiate") as initiate, \
+             patch.object(upload,"query_session",return_value=httpx.Response(308,headers={"Range":"bytes=0-3"})), \
+             patch.object(upload,"_ensure_source_identity",side_effect=replace_after_check), \
+             patch.object(upload,"send_chunk",return_value=httpx.Response(200,json=self.result)) as send:
+            self.assertEqual(upload.run_once()["state"],"uploaded")
+            initiate.assert_not_called()
+            send.assert_called_once_with(self.session,"access",original[4:],4,len(original))
+        self.assertEqual(self.file.read_bytes(),b"!"*len(original))
+
+    def test_snapshot_closes_on_failure_and_caps_temp_space(self):
+        from hashlib import sha256
+        from types import SimpleNamespace
+        content=self.file.read_bytes()
+        row={"file_bytes":len(content),"file_sha256":sha256(content).hexdigest()}
+        with self.assertRaisesRegex(RuntimeError,"synthetic downstream"):
+            with upload._approved_snapshot(self.file,row) as (snapshot,_):
+                self.assertEqual(snapshot.read(),content)
+                raise RuntimeError("synthetic downstream")
+        self.assertTrue(snapshot.closed)
+        with patch.object(upload.shutil,"disk_usage",return_value=SimpleNamespace(free=len(content))):
+            with self.assertRaisesRegex(RuntimeError,"temporary disk space"):
+                with upload._approved_snapshot(self.file,row):
+                    self.fail("Must not open an unverified snapshot")
+        self.file.unlink()
+        with self.assertRaisesRegex(ValueError,"unavailable"):
+            with upload._approved_snapshot(self.file,row):
+                self.fail("Missing source must fail before transfer")
+
     def test_ambiguous_final_response_never_starts_second_session(self):
         self.authorize(True)
         self.enqueue()

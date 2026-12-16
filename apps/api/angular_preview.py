@@ -12,7 +12,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 from starlette.staticfiles import StaticFiles
 
 from app import platform_core, youtube_connection, youtube_insights
-from apps.api import angular_timeline, main, scheduler_routes, studio_script_routes, youtube_routes
+from apps.api import angular_timeline, main, scheduler_private_routes, scheduler_routes, studio_script_routes, youtube_routes
 
 
 def begin_read_only(w, c, upgrading):
@@ -89,6 +89,7 @@ for path, endpoint, method in (
 
 app.include_router(angular_timeline.router)
 app.include_router(scheduler_routes.router)
+app.include_router(scheduler_private_routes.router)  # disabled by default; no worker starts here
 app.include_router(studio_script_routes.router)
 
 

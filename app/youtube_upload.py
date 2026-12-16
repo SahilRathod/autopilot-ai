@@ -3,10 +3,14 @@
 No automatic public publishing. Ambiguous session expiry requires human review.
 """
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import re
+import os
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -15,9 +19,13 @@ import httpx
 
 from app import platform_core as core, video_assembly as assembly, youtube_connection as yt, editor
 from app.render_queue import worker_lock
+from app.scheduler_upload_grants import claimed_link
 
 UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 CHUNK = 8 * 1024 * 1024
+MAX_SNAPSHOT_BYTES = 20 * 1024 ** 3
+MIN_SNAPSHOT_FREE_BYTES = 64 * 1024 ** 2
+SCHEDULER_WORKER_FLAG = "AUTOPILOT_EXPERIMENTAL_SCHEDULER_PRIVATE_WORKER"
 
 
 class ReviewRequired(RuntimeError):
@@ -137,6 +145,12 @@ def enqueue(w,c,job,title,description,category_id,made_for_kids,consent,expected
             raise ValueError("YouTube authorization changed; review and approve again")
         if db.execute("SELECT 1 FROM youtube_uploads WHERE job_id=?",(job,)).fetchone():
             raise ValueError("This job already has an upload record")
+        scheduler_claims = db.execute("""SELECT 1 FROM sqlite_master
+            WHERE type='table' AND name='scheduler_private_claims'""").fetchone()
+        if scheduler_claims and db.execute("""SELECT 1 FROM youtube_uploads u
+            JOIN scheduler_private_claims c ON c.job_id=u.job_id
+            WHERE u.remote_channel_id=? AND u.file_sha256=?""",(link["remote_channel_id"],digest)).fetchone():
+            raise ValueError("These exact bytes already have a Scheduler private upload claim")
         latest=db.execute("SELECT output_path FROM assembly_exports WHERE job_id=? AND state='ready'",(job,)).fetchone()
         if not latest or latest["output_path"]!=export["output_path"]:
             raise ValueError("Export changed during upload approval; review the newest video")
@@ -156,9 +170,11 @@ def retry(w,c,job):
         row=db.execute("SELECT * FROM youtube_uploads WHERE job_id=? AND workspace_id=? AND channel_id=?",(job,w,c)).fetchone()
         if not row or row["state"] not in ("failed","interrupted"):
             raise ValueError("Only failed or interrupted uploads can be retried")
-        link=db.execute("""SELECT 1 FROM youtube_links WHERE local_channel_id=? AND workspace_id=?
-            AND remote_channel_id=? AND upload_authorized=1""",(c,w,row["remote_channel_id"])).fetchone()
-        if not link:
+        claimed, link = claimed_link(db,row)
+        if claimed and not link:
+            raise ValueError("Scheduler upload authorization changed; review in YouTube Studio before continuing")
+        if not claimed and not db.execute("""SELECT 1 FROM youtube_links WHERE local_channel_id=? AND workspace_id=?
+                AND remote_channel_id=? AND upload_authorized=1""",(c,w,row["remote_channel_id"])).fetchone():
             raise ValueError("Reconnect the original YouTube channel before retrying")
         db.execute("UPDATE youtube_uploads SET state='pending',error=NULL,updated_at=CURRENT_TIMESTAMP WHERE job_id=?",(job,))
         return _public(db.execute("SELECT * FROM youtube_uploads WHERE job_id=?",(job,)).fetchone())
@@ -249,6 +265,15 @@ def _update(job,**fields):
 
 
 def _linked(row):
+    with core.connect() as db:
+        claimed, link = claimed_link(db,row)
+        if claimed:
+            if not link:
+                current=db.execute("SELECT encrypted_session FROM youtube_uploads WHERE job_id=?",(row["job_id"],)).fetchone()
+                if current and current["encrypted_session"]:
+                    raise ReviewRequired("Scheduler upload authorization changed; review in YouTube Studio")
+                raise ValueError("Scheduler upload authorization changed; approve again before transferring")
+            return link
     link=yt._link(row["workspace_id"],row["channel_id"])
     if not link or not link["upload_authorized"] or link["remote_channel_id"]!=row["remote_channel_id"]:
         raise ValueError("Original YouTube upload authorization is no longer available")
@@ -279,39 +304,87 @@ def _response(response,row):
     return offset
 
 
+def _source_identity(stat):
+    return stat.st_dev,stat.st_ino,stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns
+
+
+@contextmanager
+def _approved_snapshot(path,row):
+    """Keep a bounded, automatically discarded, byte-verified handle."""
+    total=row["file_bytes"]
+    if type(total) is not int or not 1 <= total <= MAX_SNAPSHOT_BYTES:
+        raise ValueError("Approved export exceeds the private transfer snapshot size limit")
+    tempdir=tempfile.gettempdir()
+    try:
+        if shutil.disk_usage(tempdir).free < total + MIN_SNAPSHOT_FREE_BYTES:
+            raise RuntimeError("Not enough temporary disk space to verify private transfer")
+        with tempfile.TemporaryFile(mode="w+b",dir=tempdir) as snapshot:
+            with path.open("rb") as original:
+                before=_source_identity(os.fstat(original.fileno()))
+                if before[2]!=total:
+                    raise ValueError("Export changed since private upload approval")
+                digest=hashlib.sha256()
+                remaining=total
+                while remaining:
+                    block=original.read(min(CHUNK,remaining))
+                    if not block:
+                        raise ValueError("Export changed since private upload approval")
+                    remaining-=len(block)
+                    digest.update(block)
+                    snapshot.write(block)
+                if original.read(1) or _source_identity(os.fstat(original.fileno()))!=before:
+                    raise ValueError("Export changed while creating the private transfer snapshot")
+            if digest.hexdigest()!=row["file_sha256"] or _source_identity(path.stat())!=before:
+                raise ValueError("Export changed since private upload approval")
+            snapshot.flush()
+            snapshot.seek(0)
+            yield snapshot,before
+    except OSError as exc:
+        raise ValueError("Approved export or temporary transfer storage is unavailable") from exc
+
+
+def _ensure_source_identity(path,identity,*,has_session):
+    try:
+        same=_source_identity(path.stat())==identity
+    except OSError:
+        same=False
+    if not same:
+        if has_session:
+            raise ReviewRequired("Export changed during transfer; check YouTube Studio")
+        raise ValueError("Export changed before opening a private transfer session")
+
+
 def _execute(row):
     job=row["job_id"]
     path,_=_export(row["workspace_id"],row["channel_id"],job)
-    digest,total,mtime=_fingerprint(path)
-    if digest!=row["file_sha256"] or total!=row["file_bytes"]:
-        raise ValueError("Export changed since private upload approval")
-    link=_linked(row)
-    client=yt.config()
-    if client["client_id"]!=link["client_id"]:
-        raise ValueError("Use original OAuth client configuration")
-    access=yt.refresh_access(yt.unprotect(link["encrypted_refresh"]),client)
-    if yt.read_channel(access)["id"]!=row["remote_channel_id"]:
-        raise ValueError("Authorized channel does not match reviewed upload")
-    if row["encrypted_session"]:
-        session=validate_session(yt.unprotect(row["encrypted_session"]))
-        result=_response(query_session(session,access,total),row)
-        if isinstance(result,dict):
-            return result
-        offset=result
-    else:
-        session=initiate(row,access)
-        _update(job,encrypted_session=yt.protect(session))
-        offset=0
-    with path.open("rb") as source:
+    total=row["file_bytes"]
+    with _approved_snapshot(path,row) as (source,identity):
+        link=_linked(row)
+        client=yt.config()
+        if client["client_id"]!=link["client_id"]:
+            raise ValueError("Use original OAuth client configuration")
+        access=yt.refresh_access(yt.unprotect(link["encrypted_refresh"]),client)
+        if yt.read_channel(access)["id"]!=row["remote_channel_id"]:
+            raise ValueError("Authorized channel does not match reviewed upload")
+        _ensure_source_identity(path,identity,has_session=bool(row["encrypted_session"]))
+        _linked(row)
+        if row["encrypted_session"]:
+            session=validate_session(yt.unprotect(row["encrypted_session"]))
+            result=_response(query_session(session,access,total),row)
+            if isinstance(result,dict):
+                return result
+            offset=result
+        else:
+            session=initiate(row,access)
+            _update(job,encrypted_session=yt.protect(session))
+            offset=0
         while offset<total:
             _linked(row)  # respect revoked local authorization between chunks
-            stat=path.stat()
-            if stat.st_size!=total or stat.st_mtime_ns!=mtime:
-                raise ReviewRequired("Export changed during transfer; check YouTube Studio")
+            _ensure_source_identity(path,identity,has_session=True)
             source.seek(offset)
             data=source.read(min(CHUNK,total-offset))
             if not data:
-                raise ReviewRequired("Export became unreadable during transfer")
+                raise ReviewRequired("Verified transfer snapshot became unreadable; check YouTube Studio")
             result=_response(send_chunk(session,access,data,offset,total),row)
             if isinstance(result,dict):
                 return result
@@ -329,8 +402,18 @@ def run_once():
             db.execute("""UPDATE youtube_uploads SET state='interrupted',
                 error='Upload worker stopped; retry resumes the same session',updated_at=CURRENT_TIMESTAMP
                 WHERE state='uploading'""")
-            row=db.execute("""SELECT * FROM youtube_uploads WHERE state='pending'
-                AND (upload_at IS NULL OR upload_at<=?)
+            # The HTTP flag controls approvals; worker execution has its own opt-in.
+            # Stop selecting Scheduler transfers while off, without changing pending
+            # rows or blocking standalone private uploads already supported here.
+            exclude_scheduler = ""
+            if os.getenv(SCHEDULER_WORKER_FLAG) != "1" and db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='scheduler_private_claims'"
+            ).fetchone():
+                exclude_scheduler = """AND NOT EXISTS (
+                    SELECT 1 FROM scheduler_private_claims s WHERE s.job_id=youtube_uploads.job_id
+                )"""
+            row=db.execute(f"""SELECT * FROM youtube_uploads WHERE state='pending'
+                AND (upload_at IS NULL OR upload_at<=?) {exclude_scheduler}
                 ORDER BY COALESCE(upload_at,replace(created_at,' ','T')||'.000000+00:00'),job_id LIMIT 1""",
                 (_now().isoformat(timespec="microseconds"),)).fetchone()
             if not row:

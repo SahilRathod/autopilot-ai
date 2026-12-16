@@ -3,7 +3,12 @@
   <button matButton="outlined" type="button" [disabled]="!scoped() || loading() || busy()" (click)="load()">Refresh plans</button>
 </div>
 <div class="studio-card scheduler-notice">
-  <strong>Local planning only</strong><p>No upload is queued or sent to YouTube. This screen does not check the Windows worker or confirm a YouTube release. Times are shown in {{zone}}.</p>
+  @if(pilot()){
+    <strong>Private transfers only</strong><p>Saving a plan does not approve an upload. A private transfer needs the Windows worker and separate upload permission. No public release is scheduled here. Times are shown in {{zone}}.</p>
+    @if(destination()&&!pilot()?.upload_authorized){<p>Upload permission is not granted for this channel. You can still save local plans.</p>}
+  }@else{
+    <strong>Local planning only</strong><p>No upload is queued or sent to YouTube. This screen does not check the Windows worker or confirm a YouTube release. Times are shown in {{zone}}.</p>
+  }
 </div>
 @if(!scoped()){<p>Select a workspace and channel profile to see available exports and plans.</p>}
 @else if(!destination()){<p><a class="autopilot-text-link" routerLink="/youtube">Link a YouTube channel</a> before saving a local plan.</p>}
@@ -40,10 +45,46 @@
     @if(draft();as selected){<article class="studio-card scheduler-item"><h3>{{selected.title}}</h3><p>Review in progress. Not saved or approved.</p></article>}
     @else{<p class="scheduler-empty">No export under review.</p>}
   </section>
-  <section class="scheduler-lane" aria-labelledby="scheduler-plans"><h2 id="scheduler-plans">Scheduled <span>{{active().length}}</span></h2><p>Saved here, not queued</p>
-    @for(plan of active();track plan.id){<article class="studio-card scheduler-item"><span class="studio-chip purple">Local plan only</span><h3>{{plan.title}}</h3><p><time [attr.datetime]="plan.scheduled_at">{{plan.scheduled_at|date:'medium'}}</time></p><p>Private intent · Not queued</p><button matButton="outlined" type="button" [attr.aria-label]="'Cancel local plan for '+plan.title" [disabled]="busy() || loading()" (click)="cancel(plan.id)">Cancel plan</button></article>}
-    @empty{<p class="scheduler-empty">{{loading()?'Loading…':error() && !plans().length?'Could not load plans.':'No saved local plans.'}}</p>}
+  <section class="scheduler-lane" aria-labelledby="scheduler-plans">
+    <h2 id="scheduler-plans" tabindex="-1">Scheduled <span>{{scheduled().length}}</span></h2>
+    <p>{{pilot()?'Local plans and private transfers':'Saved here, not queued'}}</p>
+    @for(plan of scheduled();track plan.id){
+      <article class="studio-card scheduler-item">
+        @let transfer=receipts().get(plan.id);
+        <span class="studio-chip purple">{{transferLabel(transfer?.state??'not_queued')}}</span>
+        <h3>{{plan.title}}</h3><p><time [attr.datetime]="plan.scheduled_at">{{plan.scheduled_at|date:'medium'}}</time></p>
+        @if(transfer?.state==='pending'){
+          <p>Waiting for the scheduled time and Windows worker. No public release.</p>
+          <button matButton="outlined" type="button" [disabled]="busy() || loading()" (click)="cancelPrivate(plan.id)">Cancel private transfer</button>
+        }@else if(transfer?.state==='uploading'){<p>Private transfer in progress. No public release.</p>}
+        @else{
+          <p>Private intent · Not queued</p>
+          @if(canReview(plan)){<button matButton="outlined" type="button" [disabled]="busy() || loading()" (click)="openInspector(plan)">Review private upload</button>}
+          <button matButton="outlined" type="button" [attr.aria-label]="'Cancel local plan for '+plan.title" [disabled]="busy() || loading()" (click)="cancel(plan.id)">Cancel plan</button>
+        }
+      </article>
+    }@empty{<p class="scheduler-empty">{{loading()?'Loading…':error() && !plans().length?'Could not load plans.':'No scheduled items.'}}</p>}
   </section>
-  <section class="scheduler-lane" aria-labelledby="scheduler-uploaded"><h2 id="scheduler-uploaded">Uploaded</h2><p>No upload history is tracked here yet.</p></section>
-  <section class="scheduler-lane" aria-labelledby="scheduler-failed"><h2 id="scheduler-failed">Failed</h2><p>No upload execution is enabled.</p></section>
+  <section class="scheduler-lane" aria-labelledby="scheduler-uploaded">
+    <h2 id="scheduler-uploaded">Uploaded @if(pilot()){<span>{{uploaded().length}}</span>}</h2>
+    @for(plan of uploaded();track plan.id){
+      <article class="studio-card scheduler-item"><span class="studio-chip purple">Uploaded privately</span><h3>{{plan.title}}</h3>
+      <p>YouTube video ID: {{receipts().get(plan.id)?.youtube_video_id}}</p><p>No public release scheduled.</p></article>
+    }@empty{<p>{{pilot()?'No private transfers confirmed by YouTube.':'No upload history is tracked here yet.'}}</p>}
+  </section>
+  <section class="scheduler-lane" aria-labelledby="scheduler-failed">
+    <h2 id="scheduler-failed">Failed @if(pilot()){<span>{{exceptions().length}}</span>}</h2>
+    @for(plan of exceptions();track plan.id){
+      <article class="studio-card scheduler-item">
+        @let transfer=receipts().get(plan.id);
+        <span class="studio-chip purple">{{transferLabel(transfer!.state)}}</span><h3>{{plan.title}}</h3>
+        @if(transfer?.verify_in_youtube_studio){<p>Check YouTube Studio. Do not submit the same file again.</p>}
+        @else if(transfer?.state==='cancelled'){<p>The transfer was cancelled locally.</p>}
+        @else{<p>Private upload did not complete. No automatic retry.</p>}
+      </article>
+    }@empty{<p>{{pilot()?'No transfers need attention.':'No upload execution is enabled.'}}</p>}
+  </section>
 </div>
+<app-private-upload-inspector [plan]="privatePlan()" [review]="privateReview()" [categories]="categories"
+  [busy]="privateBusy()" [error]="privateError()" (prepare)="preparePrivate($event)" (queue)="queuePrivate($event)"
+  (dismiss)="dismissInspector()" (edit)="editInspector()" />

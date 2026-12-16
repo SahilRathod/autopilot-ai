@@ -1,0 +1,78 @@
+<dialog #inspector class="upload-inspector" aria-labelledby="private-upload-title" aria-describedby="private-upload-purpose"
+    (cancel)="onCancel($event)" (close)="restoreFocus()">
+  <header class="upload-head">
+    <div>
+      <p class="autopilot-kicker">Creator workspace / Scheduler</p>
+      <h2 id="private-upload-title" tabindex="-1" autofocus>Review private upload</h2>
+      <p id="private-upload-purpose">A private transfer, not a public release.</p>
+    </div>
+    <button type="button" matIconButton aria-label="Close private upload review" (click)="requestDismiss()" [disabled]="busy()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+  <div class="upload-body" [attr.aria-busy]="busy()">
+    @if(summary();as item){
+      <div class="upload-summary">
+        <div class="upload-file">
+          <div><h3>{{item.title}}</h3><p>{{item.export_filename}} · {{bytes(item.export_bytes)}}</p></div>
+          <span class="private-label">Private</span>
+        </div>
+        <dl>
+          <div>
+            <dt>Destination channel</dt>
+            <dd><strong>{{item.channel_title}}</strong><small>Channel ID: <code>{{item.remote_channel_id}}</code></small></dd>
+          </div>
+          <div>
+            <dt>Private transfer time</dt>
+            <dd><strong>{{localTransfer()}}</strong><small>UTC: {{item.transfer_at_utc}}</small><small>Windows worker must be running.</small></dd>
+          </div>
+          <div><dt>Public release</dt><dd><strong>None scheduled</strong></dd></div>
+        </dl>
+      </div>
+      <details class="upload-file-details">
+        <summary>Review description and file fingerprint</summary>
+        <p><strong>Description</strong></p>
+        <p class="description">{{item.description || 'No description provided.'}}</p>
+        <p><strong>File SHA-256</strong><br><code>{{item.export_sha256}}</code></p>
+      </details>
+      <div class="upload-options">
+        <label>Made for kids?
+          <select [value]="audience()" (change)="setAudience(audienceInput.value)" #audienceInput [disabled]="!!review()||busy()">
+            <option value="">Choose audience</option><option value="no">No</option><option value="yes">Yes</option>
+          </select>
+        </label>
+        <label>Category
+          <select [value]="category()" (change)="setCategory(categoryInput.value)" #categoryInput [disabled]="!!review()||busy()">
+            <option value="">Choose category</option>
+            @for(option of categories();track option.id){<option [value]="option.id">{{option.label}}</option>}
+          </select>
+        </label>
+      </div>
+      @if(frozen();as checked){
+        <div class="upload-approval">
+          <mat-checkbox [checked]="approved()" [disabled]="busy()" (change)="setApproved($event.checked)">
+            I approve this exact file for private upload to the channel shown.
+          </mat-checkbox>
+        </div>
+        <p class="upload-note">Footage rights declared · {{checked.audio_basis==='silent'?'Silent export':checked.audio_rights_confirmed?'Audio rights declared':'Audio rights not confirmed'}}</p>
+        <button matButton type="button" (click)="requestEdit()" [disabled]="busy()">Change upload options</button>
+      }@else if(review()){
+        <p class="upload-error" role="alert">This review no longer matches the plan. Verify the current file and destination again.</p>
+        <button matButton type="button" (click)="requestEdit()" [disabled]="busy()">Prepare a new review</button>
+      }@else{
+        <p class="upload-note">Choose the audience and category, then verify the exact file before approval.</p>
+      }
+      <p class="upload-note">Rights declarations are not copyright clearance. No subscriber notification is requested.</p>
+    }
+    @if(error()){<p class="upload-error" role="alert">{{error()}}</p>}
+    @if(busy()){<p class="upload-note" role="status">{{review()?'Checking approval…':'Verifying file and destination…'}}</p>}
+  </div>
+  <footer class="upload-footer">
+    <button matButton="outlined" type="button" (click)="requestDismiss()" [disabled]="busy()">Back to board</button>
+    @if(frozen()){
+      <button matButton="filled" type="button" (click)="requestQueue()" [disabled]="busy()||!approved()">Queue private upload</button>
+    }@else{
+      <button matButton="filled" type="button" (click)="requestPrepare()" [disabled]="busy()||!validOptions()||!!review()">Verify file for review</button>
+    }
+  </footer>
+</dialog>

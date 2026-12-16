@@ -1,0 +1,7 @@
+# Private Scheduler pilot
+This is an isolated backend candidate based on master abcba757. Nothing has been deployed, pushed, or uploaded. The approved Angular side inspector is wired in the isolated candidate; browser QA uses a synthetic account and disabled worker.
+
+- Angular preview ignores private-transfer endpoints without the exact experimental API flag. The upload worker is independent and doesn't select Scheduler claims without its own exact opt-in flag. The preview doesn't start the upload worker. Stopping selection does not revoke an already-active outbound transfer; stop the separate worker before treating it as offline.
+- Exact approval covers the reviewed export digest and size, channel and authorization generation, title, description, audience, category, and transfer time. The simulated round trip uses a real generated 720×1280 H.264/AAC export and a network stub. It verifies due-time queueing, the exact file bytes, private metadata, no subscriber notification, one transfer and a matching simulated receipt. It doesn't give Google credentials, a real upload, a copyright clearance or a public schedule.
+- Neither an interrupted transfer nor local cancellation guarantees no remote bytes exist. Never start a new upload after ambiguous provider response. Existing claims remain after local cancellation to keep duplicate protection conservative.
+- Next: Windows acceptance with an exact user-approved own/licensed export and the NiGhtMaRe channel. Do not use live YouTube as development CI.

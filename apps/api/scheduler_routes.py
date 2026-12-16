@@ -1,7 +1,8 @@
 """Angular loopback Scheduler planning endpoints (no transfer/scheduling action)."""
+import sqlite3
 from typing import Literal
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, HTTPException, Path
 from pydantic import Field, StrictBool
 
 from app import scheduler_drafts as drafts
@@ -33,7 +34,12 @@ def save_plan(body: Draft, workspace_id: int = Path(ge=1), channel_id: int = Pat
 
 @router.post("/plans/{plan_id}/cancel")
 def cancel_plan(_body: Strict, workspace_id: int = Path(ge=1), channel_id: int = Path(ge=1), plan_id: int = Path(ge=1)):
-    return checked(drafts.cancel, workspace_id, channel_id, plan_id)
+    try:
+        return checked(drafts.cancel, workspace_id, channel_id, plan_id)
+    except sqlite3.IntegrityError as exc:
+        if str(exc) != "Plan already claimed; review its private upload record":
+            raise
+        raise HTTPException(409,"This plan has a private transfer record; use the transfer status to review or cancel it.") from exc
 
 
 @router.get("/eligible-exports")

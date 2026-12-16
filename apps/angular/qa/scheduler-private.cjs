@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),path=require('node:path');
+const js=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/app/scheduler-board-state.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const mod={exports:{}};new Function('module','exports',js)(mod,mod.exports);
+const {schedulerClient,reviewMatches,transferLabel}=mod.exports;
+const plan={id:5,job_id:4,remote_channel_id:'fixture-channel',title:'Fixture',description:'Demo',export_filename:'a.mp4',export_bytes:23,export_sha256:'a'.repeat(64),scheduled_at:'2028-01-01T12:00:00Z'};
+const review={plan_id:5,job_id:4,workspace_id:2,local_channel_id:9,channel_title:'Fixture Channel',remote_channel_id:plan.remote_channel_id,title:plan.title,description:plan.description,export_filename:plan.export_filename,export_bytes:23,export_sha256:plan.export_sha256,transfer_at_utc:plan.scheduled_at,visibility:'private',review_digest:'b'.repeat(64),made_for_kids:false,category_id:'20'};
+const inputs={made_for_kids:false,category_id:'20'};
+(async()=>{
+ const calls=[]; let status=404;
+ const api=schedulerClient(async (url,init)=>{calls.push([url,init.method,init.body]);return Response.json(status===404?{detail:'Not found'}:{upload_authorized:true,plans:[]},{status});});
+ assert.equal(await api.transfers(2,9),null);
+ status=200; assert.equal((await api.transfers(2,9)).upload_authorized,true);
+ assert(reviewMatches(review,plan,2,9,inputs));
+ assert(!reviewMatches(review,plan,2,8,inputs));
+ assert(!reviewMatches({...review,remote_channel_id:'other'},plan,2,9,inputs));
+ assert(!reviewMatches({...review,export_sha256:'b'.repeat(64)},plan,2,9,inputs));
+ assert(!reviewMatches(review,plan,2,9,{...inputs,made_for_kids:true}));
+ assert(!reviewMatches({...review,visibility:'public'},plan,2,9,inputs));
+ await api.prepareTransfer(2,9,5,inputs);
+ await api.queueTransfer(2,9,5,review);
+ await api.cancelTransfer(2,9,5);
+ assert.deepEqual(JSON.parse(calls[3][2]),{review,expected_remote_channel_id:plan.remote_channel_id,private_upload_approved:true});
+ assert.deepEqual(calls.map(x=>[x[0].split('/scheduler/')[1],x[1]]),[['private','GET'],['private','GET'],['private/5/review','POST'],['private/5/queue','POST'],['private/5/cancel','POST']]);
+ assert.equal(transferLabel('uploaded'),'Uploaded privately');
+ assert.equal(transferLabel('review_required'),'Needs verification in YouTube Studio');
+ console.log('Scheduler private: default off, scoped requests, exact review gates and transfer labels.');
+})().catch(e=>{console.error(e);process.exitCode=1});
