@@ -97,7 +97,7 @@
             <p>Last successful sync: {{data() ? (data()?.fetched_at | date:'medium') : 'Not yet in this session'}}.</p>
             @if(channelLink(ch.id);as url){<a class="autopilot-text-link" [href]="url" target="_blank" rel="noopener noreferrer">Open channel on YouTube ↗</a>}
           }
-          <p>Google handles consent in a separate tab. This app requests read-only access to YouTube channel data.</p>
+          <p>Connect once with Google for read-only access to YouTube channel data and Analytics. This app cannot upload or manage videos.</p>
           @if(!channel()&&!busy()){<a class="autopilot-text-link" routerLink="/channels">Add or select a channel profile</a>}
           @else if(link()&&!link()?.windows_supported){<p>Open this build on Windows to connect.</p>}
           @else if(link()&&!link()?.configured){<p>Set up the Google Desktop OAuth client on Windows to enable the Connect YouTube button.</p>}
@@ -182,7 +182,7 @@
         }@else{
           <h2>{{link()?.channel?.title || 'Selected channel'}}</h2>
           @if(!link()?.analytics_authorized){
-            <p>Google permission for Analytics is separate. This view never requests permission to upload or manage your channel.</p>
+            <p>This connection was set up without Analytics. Add read-only Analytics once to open Reports. New connections include both permissions.</p>
             @if(link()?.upload_authorized||link()?.manage_authorized){
               <p>This profile already has write access from another flow. This screen won’t renew those permissions.</p>
             }@else if(!link()?.configured||!link()?.windows_supported){

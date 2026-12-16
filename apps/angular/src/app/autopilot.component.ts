@@ -166,7 +166,7 @@ export class AutopilotComponent {
     void this.execute(async id=>{
       this.authorization.set('');this.message.set('');
       const task=await this.api.connect(w,c);
-      if(id===this.sequence)this.authorization.set(consentUrl(task.authorization_url));
+      if(id===this.sequence)this.authorization.set(consentUrl(task.authorization_url,true));
     });
   }
   removeLink(localOnly=false){

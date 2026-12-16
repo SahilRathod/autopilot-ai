@@ -12,8 +12,9 @@ from app import platform_core, youtube_connection
 from apps.api import main, youtube_routes
 
 
-def begin_read_only(w, c, analytics):
-    return youtube_connection.begin(w, c, analytics=analytics, read_only=True)
+def begin_read_only(w, c, upgrading):
+    return youtube_connection.begin(w, c, analytics=upgrading, read_only=True,
+                                    combined_connect=not upgrading)
 
 
 def connect(request: Request, w: int, c: int, body: youtube_routes.ExplicitRequest):

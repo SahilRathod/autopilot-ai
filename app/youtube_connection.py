@@ -138,13 +138,17 @@ def clear_pending():
         _pending.clear()
 
 
-def begin(w, c, upload=False, analytics=False, manage=False, *, read_only=False):
+def begin(w, c, upload=False, analytics=False, manage=False, *, read_only=False, combined_connect=False):
     with _lock:
         old = _link(w, c)
         if old and not ((upload and not old["upload_authorized"]) or (analytics and not old["analytics_authorized"]) or (manage and not old["manage_authorized"])):
             raise ValueError("Disconnect the existing channel before reconnecting")
         if (analytics or manage) and not old:
             raise ValueError("Connect a channel before upgrading permissions")
+        if combined_connect:
+            if old or not read_only or upload or manage:
+                raise ValueError("Combined consent is only for a new read-only connection")
+            analytics = True
         upload = bool(upload or (old and old["upload_authorized"]))
         analytics = bool(analytics or (old and old["analytics_authorized"]))
         manage = bool(manage or (old and old["manage_authorized"]))

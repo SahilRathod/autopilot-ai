@@ -46,6 +46,29 @@ with tempfile.TemporaryDirectory() as tmp:
             assert r.status_code==200 and r.headers['cache-control']=='no-store'
             assert r.json()['results']==[]
             search.assert_called_once_with(w,c,'Forza & rivals',7)
+        connect = path+'/connect'
+        from app import youtube_connection as yt
+        from urllib.parse import urlsplit, parse_qs
+        fixture_client={'client_id':'fixture'}
+        fixture_channel={'id':'fixture-channel','title':'Fixture'}
+        with patch.object(yt,'config',return_value=fixture_client), patch.object(yt,'protect',return_value=b'fixture'):
+            attempt=browser.post(connect,json={})
+            assert attempt.status_code==200, attempt.text
+            params=parse_qs(urlsplit(attempt.json()['authorization_url']).query)
+            assert set(params['scope'][0].split())=={yt.READ_SCOPE,yt.ANALYTICS_SCOPE}
+            for returned in (yt.READ_SCOPE, f'{yt.READ_SCOPE} {yt.ANALYTICS_SCOPE} {yt.UPLOAD_SCOPE}',
+                             f'{yt.READ_SCOPE} {yt.ANALYTICS_SCOPE}'):
+                attempt=browser.post(connect,json={})
+                state=parse_qs(urlsplit(attempt.json()['authorization_url']).query)['state'][0]
+                full=returned==f'{yt.READ_SCOPE} {yt.ANALYTICS_SCOPE}'
+                with patch.object(yt,'exchange_code',return_value={'scope':returned,'access_token':'fixture','refresh_token':'fixture'}), patch.object(yt,'read_channel',return_value=fixture_channel):
+                    result=browser.get('/api/v1/youtube/callback',params={'state':state,'code':'fixture'})
+                assert result.status_code == (200 if full else 400), result.text
+                current=browser.get(path).json()
+                assert current['connected']==full and current['analytics_authorized']==full
+                assert not current['upload_authorized'] and not current['manage_authorized']
+            assert browser.post(connect,json={}).status_code==409
+            assert browser.post(path+'/forget',json={}).status_code==200
         permission = path+'/authorize-analytics'
         assert browser.post(permission,json={}).status_code == 409
         assert browser.post(permission,json={'upload':True}).status_code == 422

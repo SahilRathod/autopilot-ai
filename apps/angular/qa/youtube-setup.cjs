@@ -11,3 +11,6 @@ const yt = local.split("}@else if(view()==='youtube'){")[1].split("}@else if(vie
 assert.match(yt, /\(click\)="startConnect\(\)"/);
 assert.equal(local.match(/\(click\)="startConnect\(\)"/g).length,1);
 console.log('PASS: Windows setup disclosure is keyboard-operable and cloud has no authentication or local API action.');
+
+const controller = fs.readFileSync('src/app/autopilot.component.ts','utf8').split('  startConnect(){')[1].split('  removeLink(')[0];
+assert.match(controller,/consentUrl\(task\.authorization_url,true\)/);
