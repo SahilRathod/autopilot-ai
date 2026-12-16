@@ -3,6 +3,8 @@ import { cloudDemo } from './demo-mode';
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,7 +12,7 @@ import { SidebarService } from './core/services/sidebar.service';
 import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
 
 @Component({
-  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterLinkActive,RouterOutlet,CloudWorkspaceComponent],
+  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterLinkActive,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,MatProgressBarModule],
   templateUrl:'./autopilot.component.html',
 })
 export class AutopilotComponent {
@@ -44,6 +46,7 @@ export class AutopilotComponent {
     return typeof value==='number'&&Number.isFinite(value);
   }));
   readonly busy=signal(false);
+  readonly pendingAction=signal<'search'|'report'|null>(null);
   readonly error=signal('');
   readonly authorization=signal('');
   readonly message=signal('');
@@ -66,11 +69,11 @@ export class AutopilotComponent {
   @HostListener('document:keydown.escape') escape(){this.closeNav();}
   private errorText(e:unknown){return e instanceof Error ? e.message : 'Unexpected request failure.';}
   private clearSelection(){this.link.set(null);this.discovery.set(null);this.searchedTopic.set('');this.discoveryTopic='';this.data.set(null);this.report.set(null);this.reportAuth.set('');this.reportNotice.set('');this.authorization.set('');this.forgetOffer.set(false);this.message.set('');this.error.set('');}
-  private async execute(task:(id:number)=>Promise<void>){
-    const id=++this.sequence;this.busy.set(true);this.error.set('');
+  private async execute(task:(id:number)=>Promise<void>, action:'search'|'report'|null=null){
+    const id=++this.sequence;this.busy.set(true);this.pendingAction.set(action);this.error.set('');
     try{ await task(id); }
     catch(e){if(id===this.sequence)this.error.set(this.errorText(e));}
-    finally{if(id===this.sequence)this.busy.set(false);}
+    finally{if(id===this.sequence){this.pendingAction.set(null);this.busy.set(false);}}
   }
   async reload(){
     await this.execute(async id=>{
@@ -124,7 +127,7 @@ export class AutopilotComponent {
       const result=await this.api.discover(w,c,q,days);
       if(id!==this.sequence)return;
       this.searchedTopic.set(q);this.discovery.set(result);
-    });
+    },'search');
   }
   openAnalytics(){
     const w=this.workspace(),c=this.channel(),link=this.link();
@@ -156,7 +159,7 @@ export class AutopilotComponent {
       if(id!==this.sequence)return;
       if(report.channel_id!==status.channel.id)throw new Error('YouTube returned a different channel. No report was displayed.');
       this.report.set(report);
-    });
+    },'report');
   }
   startConnect(){
     const w=this.workspace(),c=this.channel();if(w===null||c===null||!this.link()?.configured||!this.link()?.windows_supported)return;

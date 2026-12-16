@@ -5,7 +5,7 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 ## Windows preview
 
 1. Use a clean checkout containing this Angular milestone. Back up your existing local database before updating or trying the live preview.
-2. With Node 22, run "cd apps/angular", "npm ci", then "npm run build". Return to the repository root. The TailAdmin source is MIT; notice is in apps/angular/TAILADMIN-LICENSE.md.
+2. With Node 22.22.3 or newer in the 22.x line, run "cd apps/angular", "npm ci", then "npm run build". Return to the repository root. The TailAdmin source is MIT; notice is in apps/angular/TAILADMIN-LICENSE.md.
 3. In the Windows worktree that should hold the YouTube profiles, install existing Python dependencies from apps/api/requirements.txt if needed. OAuth needs the Windows user's Google Desktop client setup from YOUTUBE_SETUP.md. Do not copy the SQLite database, client JSON or credential material to the cloud.
 4. Stop any local service already using port 8000 before starting this preview, or choose a new local port and set AUTOPILOT_API_PORT to the same value. From the root run:
    ".\.venv\Scripts\python.exe -m uvicorn apps.api.angular_preview:app --host 127.0.0.1 --port 8000 --no-access-log"
@@ -15,6 +15,10 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 6. For Reports, enable YouTube Analytics API for the Google Cloud project that owns the Desktop client if it is not already enabled. In Reports, choose **Authorize read-only Analytics**, review access in Google, then return and choose **Check permission and load report**. If Analytics is already authorized, choose **Load 28-day report**. Autopilot doesn't renew write-capable grants on this screen. The report requests views, watch time, average view duration/percentage, and subscriber changes. Results can lag, and a missing value is not zero.
 
 7. In Studio, search for a topic and choose 7 or 30 days. Results are recent public YouTube references ranked by view count, not a trend forecast. Links do not download media or grant reuse rights.
+
+## Component library
+
+Angular Material 22.1.4 matches the starter’s Angular CDK 22.1.4. Studio search and Reports use Material buttons and labeled progress bars. Component colors and spacing are scoped to the existing Materio-style shell. Dashboard metric icons are inline SVGs and need no external font. No second dashboard theme is loaded.
 
 ## Evidence and remaining gates
 

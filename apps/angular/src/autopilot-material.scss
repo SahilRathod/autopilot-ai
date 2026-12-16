@@ -1,0 +1,43 @@
+@use '@angular/material' as mat;
+
+// Keep Material controls inside the existing creator shell, not a second app theme.
+.studio-shell {
+  @include mat.theme((color: mat.$violet-palette, density: 0));
+  @include mat.button-overrides((
+    filled-container-color: var(--studio-action),
+    filled-label-text-color: white,
+    filled-container-shape: 8px,
+    filled-horizontal-padding: 16px,
+    filled-label-text-size: 14px,
+    filled-label-text-weight: 600,
+  ));
+  @include mat.progress-bar-overrides((
+    active-indicator-color: var(--studio-action),
+    track-color: var(--studio-lav),
+    active-indicator-height: 4px,
+    track-height: 4px,
+  ));
+
+  .studio-progress { margin-block-start: 12px; }
+  .studio-card p.studio-result-summary { margin-block-start: 12px; }
+  .studio-report-table {
+    margin-block-start: 8px;
+    table { min-width: 0; }
+    td, thead th:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+  }
+  p + button[matButton] { margin-block-start: 12px; }
+
+  .metric-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-shell .studio-progress { display: none; } // Button still says Searching or Loading.
+}

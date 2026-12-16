@@ -89,9 +89,9 @@
         <section class="studio-card span8" aria-label="YouTube channel metrics">
           <div class="autopilot-section-label">Source: YouTube Data API</div><h2>Channel totals</h2>
           <div class="studio-metrics autopilot-metrics">
-            <div><span class="metric-icon purple" aria-hidden="true">S</span><div><small>Subscribers</small><strong>{{number(data()?.channel?.subscribers)}}</strong></div></div>
-            <div><span class="metric-icon green" aria-hidden="true">V</span><div><small>Channel views</small><strong>{{number(data()?.channel?.views)}}</strong></div></div>
-            <div><span class="metric-icon blue" aria-hidden="true">P</span><div><small>Public videos</small><strong>{{number(data()?.channel?.public_videos)}}</strong></div></div>
+            <div><span class="metric-icon purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4m-2-11a4 4 0 0 1 0 8"/><circle cx="9" cy="8" r="4"/></svg></span><div><small>Subscribers</small><strong>{{number(data()?.channel?.subscribers)}}</strong></div></div>
+            <div><span class="metric-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><div><small>Channel views</small><strong>{{number(data()?.channel?.views)}}</strong></div></div>
+            <div><span class="metric-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></span><div><small>Public videos</small><strong>{{number(data()?.channel?.public_videos)}}</strong></div></div>
           </div>
           @if(!data()){<p>{{connected()?'Refresh to fetch current totals. No sample values are shown.':'Connect a channel to see totals.'}}</p>}
           @else{<p>Totals come from YouTube. A dash means YouTube did not supply the value.</p>}
@@ -131,10 +131,13 @@
             <label class="studio-field">Published within<select name="days" [(ngModel)]="discoveryDays" [disabled]="busy()">
               <option [ngValue]="7">Past 7 days</option><option [ngValue]="30">Past 30 days</option>
             </select></label>
-            <button type="submit" class="studio-button" [disabled]="busy()||discoveryTopic.trim().length<2">{{busy()?'Searching…':'Search YouTube'}}</button>
+            <button matButton="filled" type="submit" [disabled]="busy()||discoveryTopic.trim().length<2">{{pendingAction()==='search'?'Searching…':'Search YouTube'}}</button>
           </form>
+          @if(pendingAction()==='search'){
+            <mat-progress-bar class="studio-progress" mode="indeterminate" aria-label="Searching YouTube references" />
+          }
           @if(discovery();as search){
-            <p role="status">{{search.results.length}} results for <strong>{{searchedTopic()}}</strong> in the past {{search.days}} days.</p>
+            <p class="studio-result-summary" role="status">{{search.results.length}} {{search.results.length===1?'result':'results'}} for <strong>{{searchedTopic()}}</strong> in the past {{search.days}} days.</p>
             @if(search.results.length){
               <div class="studio-table-wrap" tabindex="0" role="region" aria-label="Video reference results">
                 <table><thead><tr><th scope="col">Video</th><th scope="col">Channel</th><th scope="col">Published</th><th scope="col">Views</th></tr></thead>
@@ -182,14 +185,17 @@
             }
           }@else{
             <p>Data can lag behind YouTube Studio. The requested dates don’t guarantee that every day is available.</p>
-            <button type="button" class="studio-button" [disabled]="busy()" (click)="loadReport()">{{busy()?'Loading…':report()?'Refresh report':'Load 28-day report'}}</button>
+            <button matButton="filled" type="button" [disabled]="busy()" (click)="loadReport()">{{pendingAction()==='report'?'Loading…':report()?'Refresh report':'Load 28-day report'}}</button>
+          }
+          @if(pendingAction()==='report'){
+            <mat-progress-bar class="studio-progress" mode="indeterminate" aria-label="Loading channel report" />
           }
           @if(reportNotice()){<p role="status">{{reportNotice()}}</p>}
           @if(report();as r){
             <div aria-live="polite">
               <p>Requested dates: <strong>{{r.start_date}} to {{r.end_date}}</strong>. Fetched {{r.fetched_at | date:'medium'}}.</p>
               @if(hasReportMetrics()){
-                <div class="studio-table-wrap" tabindex="0" role="region" aria-label="YouTube Analytics metrics">
+                <div class="studio-table-wrap studio-report-table" tabindex="0" role="region" aria-label="YouTube Analytics metrics">
                   <table><thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead><tbody>
                     @for(key of reportKeys;track key){<tr><th scope="row">{{reportLabels[key]}}</th><td>{{number(r.metrics[key])}}</td></tr>}
                   </tbody></table>

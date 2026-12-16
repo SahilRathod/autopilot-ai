@@ -31,7 +31,8 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              "src/autopilot-material.scss"
             ]
           },
           "configurations": {
@@ -88,7 +89,8 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              "src/autopilot-material.scss"
             ],
             "scripts": []
           }
