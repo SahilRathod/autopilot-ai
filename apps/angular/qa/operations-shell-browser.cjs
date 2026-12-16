@@ -21,7 +21,7 @@ const fixture={id:'UC_fixture',title:'Nightmare Gaming example',subscriber_count
     if(k.startsWith('/api/')) {
       if(k.endsWith('/workspaces'))return r.fulfill({json:[{id:1,name:'Deliberately long creator workspace for footage'}]});
       if(k.endsWith('/channels'))return r.fulfill({json:[{id:1,name:profile},{id:2,name:'Disconnected channel'}]});
-      if(k.endsWith('/media/assets') || k.endsWith('/media/render-tasks'))return r.fulfill({json:[]});
+      if(k.endsWith('/media/assets') || k.endsWith('/media/render-tasks') || k.endsWith('/scheduler/eligible-exports') || k.endsWith('/scheduler/plans'))return r.fulfill({json:[]});
       if(k.endsWith('/insights') && failedSync)return r.fulfill({status:503,json:{detail:'Fixture sync unavailable'}});
       if(k.endsWith('/insights'))return r.fulfill({json:{fetched_at:'2026-12-16T18:30:00Z',channel:{id:fixture.id,title:fixture.title,subscribers:14,views:5000,public_videos:null},videos:[],more_uploads:false}});
       return r.fulfill({json:{configured:true,windows_supported:true,connected:k.endsWith('/1/youtube'),analytics_authorized:true,upload_authorized:false,manage_authorized:false,channel:k.endsWith('/1/youtube')?fixture:null}});
@@ -84,8 +84,8 @@ const fixture={id:'UC_fixture',title:'Nightmare Gaming example',subscriber_count
   await p.getByRole('alert').waitFor({state:'hidden'});
   if(screenshots)await p.screenshot({path:path.join(screenshots,'operations-desktop.png'),fullPage:true});
   await p.getByRole('link',{name:/Plan.*View the scheduler/}).click();
-  await p.getByRole('heading',{name:'Upload scheduler'}).waitFor();
-  await p.getByText('Planned · not active',{exact:true}).waitFor();
+  await p.getByRole('heading',{name:'Upload planner'}).waitFor();
+  await p.getByText('Local planning only',{exact:true}).waitFor();
   await p.getByRole('link',{name:'Dashboard',exact:true}).click();
   await p.getByRole('link',{name:/Research.*Find reference videos/}).click();
   await p.getByRole('heading',{name:'Find video references'}).waitFor();

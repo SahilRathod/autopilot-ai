@@ -20,6 +20,8 @@ Dashboard, YouTube connection and Channels use the approved Materio-styled TailA
 
 Dashboard is the channel overview: refresh public totals, then jump to Reports or Studio. YouTube is where you connect or disconnect, sync the selected profile, and inspect recent uploads. Both views share the same live snapshot without duplicating the uploads table or totals cards.
 
+**Reports → Compare two weeks** requests native YouTube Analytics values for Shorts and on-demand videos in two equal seven-day Pacific windows. It does not calculate a growth score or combine daily percentages. A window with missing reporting dates is labeled incomplete; none of this data is sent to a script provider. Channels links to YouTube Studio and YouTube's own channel list; creation and account changes are completed there.
+
 In **YouTube → Sync YouTube data**, the library shows up to 50 uploads from the selected channel. Search titles, filter by visibility and video date, or sort the fetched rows. Open **Details** for the full description, tags, video ID, duration, metrics, and available YouTube metadata. The inspector sits beside the table on desktop and opens as a dialog on smaller screens. A missing thumbnail or value is not replaced with invented data. **Connection settings** contains the existing Google consent and disconnect controls; video details are read-only.
 
 ## Timeline-first local Studio
@@ -30,6 +32,10 @@ In **YouTube → Sync YouTube data**, the library shows up to 50 uploads from th
 4. When ready, reopen or save the MP4 under **Saved exports**, including after reload. The preview processes only approved local Studio jobs; no upload starts. Do not retry while another encoder still owns an unresolved export claim.
 
 Manual selections survive scene rescans. The renderer verifies the original source’s fingerprint and refuses changed footage. The selected channel profile scopes the local asset and export lists. The editor requires the same local preview; do not expose it on a network or copy local creator data into the hosted demo.
+
+## Scheduler: local planning
+
+Open **Scheduler** after making a local MP4 and linking its intended YouTube channel. Review the ready export in Draft, enter a title and future local date/time, and confirm video and audio rights. The preview converts the displayed browser time to UTC, and the local plan records private visibility, the linked channel, and the export fingerprint. You can reopen or cancel the plan. **Nothing is queued or uploaded by a local plan**; Uploaded and Failed do not show fabricated events. This does not make any Google permission change or replace YouTube's copyright checks.
 
 ## Component library
 

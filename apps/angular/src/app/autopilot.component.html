@@ -165,6 +165,26 @@
           }
         }
       </section>
+      @if(connected() && link()?.analytics_authorized){
+        <section class="studio-card mt-4" aria-labelledby="editorial-growth-heading" [attr.aria-busy]="pendingAction()==='growth'">
+          <h2 id="editorial-growth-heading">Weekly format review</h2>
+          <p>Compare YouTube’s reported watch percentage and engaged views in two seven-day windows. This does not predict growth.</p>
+          <button type="button" matButton="outlined" [disabled]="busy()" (click)="loadGrowth()">{{pendingAction()==='growth'?'Loading comparison…':'Compare two weeks'}}</button>
+          @if(growth();as review){
+            <p>Previous {{review.previous.start_date}} to {{review.previous.end_date}} · Recent {{review.recent.start_date}} to {{review.recent.end_date}} · Pacific dates.</p>
+            <div class="studio-table-wrap studio-report-table" tabindex="0" role="region" aria-label="Weekly format comparison">
+              <table><thead><tr><th scope="col">Format</th><th scope="col">Previous week</th><th scope="col">Recent week</th></tr></thead>
+                <tbody>@for(row of review.formats;track row.content_type){
+                  <tr><th scope="row">{{row.content_type==='SHORTS'?'Shorts':'On-demand videos'}}<small class="block">{{row.comparison_ready?'Both windows reported':'Incomplete data'}}</small></th>
+                    <td>{{number(row.previous.engagedViews)}} engaged views<br>{{row.previous.averageViewPercentage===null?'—':number(row.previous.averageViewPercentage)+'%'}} viewed</td>
+                    <td>{{number(row.latest.engagedViews)}} engaged views<br>{{row.latest.averageViewPercentage===null?'—':number(row.latest.averageViewPercentage)+'%'}} viewed</td></tr>
+                }</tbody>
+              </table>
+            </div>
+            <p>Missing data isn’t zero. If a window is incomplete, wait for more data before drawing conclusions.</p>
+          }
+        </section>
+      }
     }@else if(view()==='channels'){
       <div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Channels</div><h1>Channels</h1><p>Set up a local profile, then link it to YouTube.</p></div></div>
       <div class="studio-grid">
@@ -186,16 +206,25 @@
           }
         </section>
         <section class="studio-card span6">
-          <h2>Create a YouTube channel</h2><p>Start with YouTube’s official guide. Finish creation in YouTube, then return to Autopilot to link the channel.</p>
-          <a class="studio-button studio-button-quiet" href="https://support.google.com/youtube/answer/1646861" target="_blank" rel="noopener noreferrer">Open YouTube’s guide ↗</a>
+          <h2>Manage on YouTube</h2>
+          @if(link()?.channel;as linked){
+            <p>Linked here: <strong>{{linked.title}}</strong>. AutoPilot can read this channel; use YouTube Studio for channel edits. Confirm the same channel is selected there before making changes.</p>
+            <a class="studio-button studio-button-quiet" href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio ↗</a>
+          }@else{
+            <p>No YouTube channel is connected to this profile. You can create one in YouTube, then return here to link it.</p>
+          }
+          <div class="autopilot-actions">
+            <a class="studio-button studio-button-quiet" href="https://www.youtube.com/channel_switcher" target="_blank" rel="noopener noreferrer">Open channel list ↗</a>
+            <a class="autopilot-text-link" href="https://support.google.com/youtube/answer/1646861" target="_blank" rel="noopener noreferrer">Channel creation guide ↗</a>
+          </div>
         </section>
       </div>
-    }@else if(milestones[view()];as m){
-      <div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Roadmap</div><h1>{{m.title}}</h1><p>{{m.body}}</p></div><span class="studio-chip amber">Planned · not active</span></div>
-      <section class="studio-card autopilot-roadmap"><h2>What’s planned</h2>
-        <ul class="studio-list">@for(step of m.list;track step){<li><span class="metric-icon purple" aria-hidden="true">·</span>{{step}}</li>}</ul>
-        <a class="studio-button studio-button-quiet" routerLink="/youtube">Back to YouTube setup</a>
-      </section>
+    }@else if(view()==='scheduler'){
+      @for(scope of editorScope();track scope.key){
+        <app-scheduler-board [workspace]="scope.workspace" [channel]="scope.channel" [destination]="link()?.channel?.title ?? null" />
+      }@empty{
+        <app-scheduler-board />
+      }
     }
     }
     <footer class="studio-footer"><span>Autopilot AI · {{cloudDemo?'Cloud demo':'Local preview'}}</span><span>No uploads or publishing in this milestone</span></footer>

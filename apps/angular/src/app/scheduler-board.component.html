@@ -1,0 +1,49 @@
+<div class="studio-heading">
+  <div><div class="autopilot-kicker">Creator workspace / Scheduler</div><h1>Upload planner</h1><p>Plan a private upload from an existing local export.</p></div>
+  <button matButton="outlined" type="button" [disabled]="!scoped() || loading() || busy()" (click)="load()">Refresh plans</button>
+</div>
+<div class="studio-card scheduler-notice">
+  <strong>Local planning only</strong><p>No upload is queued or sent to YouTube. This screen does not check the Windows worker or confirm a YouTube release. Times are shown in {{zone}}.</p>
+</div>
+@if(!scoped()){<p>Select a workspace and channel profile to see available exports and plans.</p>}
+@else if(!destination()){<p><a class="autopilot-text-link" routerLink="/youtube">Link a YouTube channel</a> before saving a local plan.</p>}
+@if(loading()){<p role="status">Loading exports and plans…</p>}
+@if(error()){<div class="autopilot-alert" role="alert">{{error()}}</div>}
+@if(notice()){<div class="studio-notice" role="status">{{notice()}}</div>}
+@if(draft();as selected){
+  <section class="studio-card scheduler-composer" aria-labelledby="scheduler-composer-title">
+    <h2 id="scheduler-composer-title">Review local plan</h2>
+    <p>{{selected.title}} · {{selected.format}}</p>
+    @if(destination();as target){<p>Intended channel: <strong>{{target}}</strong>. Visibility: <strong>Private</strong>. Saving a plan is not approval to upload or publish.</p>}
+    <form (ngSubmit)="save()">
+      <div class="scheduler-fields">
+        <label class="studio-field">Video title<input name="title" [(ngModel)]="title" required maxlength="100" /></label>
+        <label class="studio-field">Planned date and time ({{zone}})<input name="when" type="datetime-local" [(ngModel)]="when" required /></label>
+      </div>
+      <label class="studio-field">Description (optional)<textarea name="description" [(ngModel)]="description" rows="3" maxlength="5000"></textarea></label>
+      <fieldset><legend>Rights declaration</legend>
+        <label class="scheduler-check"><input name="footage" type="checkbox" [(ngModel)]="footage" /> I own this footage or have permission to use it.</label>
+        <label class="studio-field">Audio basis<select name="audio" [(ngModel)]="audio" (ngModelChange)="sound=false" required><option value="">Choose audio rights</option><option value="owned">I own the audio</option><option value="licensed">I have permission to use the audio</option><option value="silent">The export is silent</option></select></label>
+        @if(audio && audio!=='silent'){<label class="scheduler-check"><input name="sound" type="checkbox" [(ngModel)]="sound" /> I confirm the applicable audio rights.</label>}
+        <p>This declaration is not copyright clearance and does not run YouTube Checks.</p>
+      </fieldset>
+      <div class="autopilot-actions scheduler-actions"><button matButton="filled" type="submit" [disabled]="!destination() || busy() || loading()">{{busy()?'Saving…':'Save local plan'}}</button><button matButton="outlined" type="button" [disabled]="busy()" (click)="reset()">Close review</button></div>
+    </form>
+  </section>
+}
+<div class="scheduler-board" [attr.aria-busy]="loading()">
+  <section class="scheduler-lane" aria-labelledby="scheduler-drafts"><h2 id="scheduler-drafts">Draft <span>{{available().length}}</span></h2><p>Ready exports</p>
+    @for(item of available();track item.job_id){<article class="studio-card scheduler-item"><h3>{{item.title}}</h3><p>{{item.format}}</p><button matButton="outlined" type="button" [disabled]="busy() || loading()" (click)="review(item)">Review export</button></article>}
+    @empty {<p class="scheduler-empty">{{loading()?'Loading…':error() && !exports().length?'Could not load exports.':'No ready exports to plan.'}}</p>}
+  </section>
+  <section class="scheduler-lane" aria-labelledby="scheduler-review"><h2 id="scheduler-review">Review <span>{{draft()?1:0}}</span></h2><p>Required details</p>
+    @if(draft();as selected){<article class="studio-card scheduler-item"><h3>{{selected.title}}</h3><p>Review in progress. Not saved or approved.</p></article>}
+    @else{<p class="scheduler-empty">No export under review.</p>}
+  </section>
+  <section class="scheduler-lane" aria-labelledby="scheduler-plans"><h2 id="scheduler-plans">Scheduled <span>{{active().length}}</span></h2><p>Saved here, not queued</p>
+    @for(plan of active();track plan.id){<article class="studio-card scheduler-item"><span class="studio-chip purple">Local plan only</span><h3>{{plan.title}}</h3><p><time [attr.datetime]="plan.scheduled_at">{{plan.scheduled_at|date:'medium'}}</time></p><p>Private intent · Not queued</p><button matButton="outlined" type="button" [attr.aria-label]="'Cancel local plan for '+plan.title" [disabled]="busy() || loading()" (click)="cancel(plan.id)">Cancel plan</button></article>}
+    @empty{<p class="scheduler-empty">{{loading()?'Loading…':error() && !plans().length?'Could not load plans.':'No saved local plans.'}}</p>}
+  </section>
+  <section class="scheduler-lane" aria-labelledby="scheduler-uploaded"><h2 id="scheduler-uploaded">Uploaded</h2><p>No upload history is tracked here yet.</p></section>
+  <section class="scheduler-lane" aria-labelledby="scheduler-failed"><h2 id="scheduler-failed">Failed</h2><p>No upload execution is enabled.</p></section>
+</div>

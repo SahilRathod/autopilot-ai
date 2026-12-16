@@ -26,6 +26,14 @@ export interface ChannelReport {
   channel_id:string; start_date:string; end_date:string; fetched_at:string;
   metrics:Partial<Record<ReportMetric,number|null>>;
 }
+interface GrowthWindow {
+  engagedViews:number|null; averageViewPercentage:number|null; reported_days:number;
+}
+export interface EditorialGrowth {
+  channel_id:string; time_zone:string;
+  previous:{start_date:string;end_date:string}; recent:{start_date:string;end_date:string};
+  formats:{content_type:'SHORTS'|'VIDEO_ON_DEMAND';previous:GrowthWindow;latest:GrowthWindow;comparison_ready:boolean}[];
+}
 export interface DiscoveryResult {id:string;title:string;channel_title:string;published_at:string|null;views:Count}
 export interface Discovery {results:DiscoveryResult[];days:7|30;order:'viewCount'}
 export type Transport = typeof fetch;
@@ -60,6 +68,7 @@ export function client(transport:Transport = fetch) {
     discover:(w:number,c:number,query:string,days:7|30)=>req<Discovery>(scope(w,c)+'/insights/discover?'+
       new URLSearchParams({q:query.trim(),days:String(days)})),
     report:(w:number,c:number)=>req<ChannelReport>(scope(w,c)+'/insights/report'),
+    editorialGrowth:(w:number,c:number)=>req<EditorialGrowth>(scope(w,c)+'/insights/editorial-growth'),
     connect:(w:number,c:number)=>req<{authorization_url:string;expires_in:number}>(scope(w,c)+'/connect',{}),
     disconnect:(w:number,c:number)=>req<object>(scope(w,c)+'/disconnect',{}),
     forget:(w:number,c:number)=>req<object>(scope(w,c)+'/forget',{}),

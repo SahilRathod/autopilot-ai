@@ -1,4 +1,5 @@
 import { LocalEditorComponent } from './local-editor.component';
+import { SchedulerBoardComponent } from './scheduler-board.component';
 import { CloudWorkspaceComponent } from './cloud-workspace.component';
 import { cloudDemo } from './demo-mode';
 import { DatePipe } from '@angular/common';
@@ -12,10 +13,10 @@ import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { OperationsShellComponent } from './operations-shell.component';
 import { OperationsDashboardComponent } from './operations-dashboard.component';
-import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
+import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type EditorialGrowth, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
 
 @Component({
-  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,YouTubeLibraryComponent,MatProgressBarModule,OperationsShellComponent,OperationsDashboardComponent,LocalEditorComponent],
+  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,YouTubeLibraryComponent,MatProgressBarModule,OperationsShellComponent,OperationsDashboardComponent,LocalEditorComponent,SchedulerBoardComponent],
   templateUrl:'./autopilot.component.html',
 })
 export class AutopilotComponent {
@@ -24,9 +25,6 @@ export class AutopilotComponent {
   private api=inject(YouTubeApi).api;
   readonly cloudDemo=cloudDemo;
   readonly view=signal('dashboard');
-  readonly milestones:Record<string,{title:string;body:string;list:string[]}>={
-    scheduler:{title:'Upload scheduler',body:'A Kanban board for approved content, not an automatic upload switch.',list:['Planned','In Studio','Ready for review','Scheduled','Published','Failed / Retry']},
-  };
   readonly workspaces=signal<Profile[]>([]);
   readonly channels=signal<Profile[]>([]);
   readonly workspace=signal<number|null>(null);
@@ -43,6 +41,7 @@ export class AutopilotComponent {
   discoveryTopic='';
   discoveryDays:7|30=7;
   readonly report=signal<ChannelReport|null>(null);
+  readonly growth=signal<EditorialGrowth|null>(null);
   readonly reportAuth=signal('');
   readonly reportNotice=signal('');
   readonly reportKeys=Object.keys(reportLabels) as ReportMetric[];
@@ -52,7 +51,7 @@ export class AutopilotComponent {
     return typeof value==='number'&&Number.isFinite(value);
   }));
   readonly busy=signal(false);
-  readonly pendingAction=signal<'search'|'report'|null>(null);
+  readonly pendingAction=signal<'search'|'report'|'growth'|null>(null);
   readonly error=signal('');
   readonly authorization=signal('');
   readonly message=signal('');
@@ -81,8 +80,8 @@ export class AutopilotComponent {
     if(!cloudDemo)void this.reload();
   }
   private errorText(e:unknown){return e instanceof Error ? e.message : 'Unexpected request failure.';}
-  private clearSelection(){this.connectionSettingsOverride.set(null);this.link.set(null);this.discovery.set(null);this.searchedTopic.set('');this.discoveryTopic='';this.data.set(null);this.report.set(null);this.reportAuth.set('');this.reportNotice.set('');this.authorization.set('');this.forgetOffer.set(false);this.message.set('');this.error.set('');}
-  private async execute(task:(id:number)=>Promise<void>, action:'search'|'report'|null=null){
+  private clearSelection(){this.connectionSettingsOverride.set(null);this.link.set(null);this.discovery.set(null);this.searchedTopic.set('');this.discoveryTopic='';this.data.set(null);this.report.set(null);this.growth.set(null);this.reportAuth.set('');this.reportNotice.set('');this.authorization.set('');this.forgetOffer.set(false);this.message.set('');this.error.set('');}
+  private async execute(task:(id:number)=>Promise<void>, action:'search'|'report'|'growth'|null=null){
     const id=++this.sequence;this.busy.set(true);this.pendingAction.set(action);this.error.set('');
     try{ await task(id); }
     catch(e){if(id===this.sequence)this.error.set(this.errorText(e));}
@@ -123,6 +122,7 @@ export class AutopilotComponent {
       if(!status.connected||this.data()?.channel.id!==status.channel?.id){this.data.set(null);}
       if(!status.connected||this.link()?.channel?.id!==status.channel?.id){this.discovery.set(null);this.searchedTopic.set('');}
       if(!status.analytics_authorized||this.report()?.channel_id!==status.channel?.id)this.report.set(null);
+      if(!status.analytics_authorized||this.growth()?.channel_id!==status.channel?.id)this.growth.set(null);
       this.link.set(status);
       if(!status.connected){this.message.set('No connection saved. Finish Google consent or start a new connection.');return;}
       const snapshot=await this.api.snapshot(w,c);if(id!==this.sequence)return;
@@ -169,6 +169,7 @@ export class AutopilotComponent {
         throw new Error('This profile changed. Check the YouTube connection before loading a report.');
       }
       this.link.set(status);
+      if(!status.analytics_authorized||this.growth()?.channel_id!==status.channel?.id)this.growth.set(null);
       if(!status.connected||!status.channel){this.reportAuth.set('');return;}
       if(!status.analytics_authorized){this.reportNotice.set('Analytics permission is not active yet. Complete Google consent or restart authorization.');return;}
       this.reportAuth.set('');
@@ -177,6 +178,18 @@ export class AutopilotComponent {
       if(report.channel_id!==status.channel.id)throw new Error('YouTube returned a different channel. No report was displayed.');
       this.report.set(report);
     },'report');
+  }
+  loadGrowth(){
+    const w=this.workspace(), c=this.channel(), link=this.link();
+    if(w===null||c===null||!link?.connected||!link.analytics_authorized||!link.channel||this.busy())return;
+    const expected=link.channel.id;
+    void this.execute(async id=>{
+      this.growth.set(null);
+      const value=await this.api.editorialGrowth(w,c);
+      if(id!==this.sequence)return;
+      if(value.channel_id!==expected)throw new Error('YouTube returned a different channel. No comparison was displayed.');
+      this.growth.set(value);
+    },'growth');
   }
   startConnect(){
     const w=this.workspace(),c=this.channel();if(w===null||c===null||!this.link()?.configured||!this.link()?.windows_supported)return;

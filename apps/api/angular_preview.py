@@ -11,8 +11,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse, RedirectResponse
 from starlette.staticfiles import StaticFiles
 
-from app import platform_core, youtube_connection
-from apps.api import angular_timeline, main, youtube_routes
+from app import platform_core, youtube_connection, youtube_insights
+from apps.api import angular_timeline, main, scheduler_routes, studio_script_routes, youtube_routes
 
 
 def begin_read_only(w, c, upgrading):
@@ -26,6 +26,10 @@ def connect(request: Request, w: int, c: int, body: youtube_routes.ExplicitReque
 
 def authorize_analytics(request: Request, w: int, c: int, body: youtube_routes.ExplicitRequest):
     return youtube_routes.checked(request, begin_read_only, w, c, True)
+
+
+def editorial_growth(request: Request, w: int, c: int):
+    return youtube_routes.checked(request, youtube_insights.editorial_growth, w, c)
 
 
 BUILD = Path(__file__).resolve().parents[1] / "angular" / "dist" / "ng-tailadmin" / "browser"
@@ -72,6 +76,7 @@ for path, endpoint, method in (
     (YOUTUBE + "/insights", youtube_routes.channel_insights, "GET"),
     (YOUTUBE + "/insights/discover", youtube_routes.discover_videos, "GET"),
     (YOUTUBE + "/insights/report", youtube_routes.analytics_report, "GET"),
+    (YOUTUBE + "/insights/editorial-growth", editorial_growth, "GET"),
     (YOUTUBE + "/authorize-analytics", authorize_analytics, "POST"),
     (YOUTUBE + "/connect", connect, "POST"),
     (YOUTUBE + "/disconnect", youtube_routes.disconnect, "POST"),
@@ -83,6 +88,8 @@ for path, endpoint, method in (
 
 
 app.include_router(angular_timeline.router)
+app.include_router(scheduler_routes.router)
+app.include_router(studio_script_routes.router)
 
 
 class AngularFiles(StaticFiles):

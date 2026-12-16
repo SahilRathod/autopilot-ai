@@ -270,3 +270,89 @@ def discover(w, c, query, days=7):
                 "channel_title":s.get("channelTitle") or "Unknown channel","published_at":s.get("publishedAt"),
                 "views":value if isinstance(value,str) and value.isascii() and value.isdecimal() else None})
     return {"results":results,"days":days,"order":"viewCount"}
+
+
+def editorial_growth(w, c, *, now=None):
+    """Return provider-native weekly facts. No derived growth/virality scores or predictions."""
+    from math import isfinite
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    link = yt._link(w, c)
+    if not link or not link["analytics_authorized"]:
+        raise ValueError("Authorize read-only YouTube Analytics first")
+    remote, access = _access(w, c)
+    if remote != link["remote_channel_id"] or yt.read_channel(access)["id"] != remote:
+        raise ValueError("Linked channel identity could not be verified")
+    now = now or datetime.now(timezone.utc)
+    try:
+        pacific_today = now.astimezone(ZoneInfo("America/Los_Angeles")).date()
+    except ZoneInfoNotFoundError:
+        # Windows may not have IANA data. UTC−08 is at most a day earlier
+        # than Pacific in daylight time, so it never extends the lag buffer.
+        pacific_today = now.astimezone(timezone(timedelta(hours=-8))).date()
+    end = pacific_today - timedelta(days=3)
+    recent_start, previous_start, previous_end = (
+        end - timedelta(days=6), end - timedelta(days=13), end - timedelta(days=7)
+    )
+    tracked = ("SHORTS", "VIDEO_ON_DEMAND")
+
+    def report_rows(dimensions, metrics, start, finish):
+        raw = yt._json(yt._request("GET", "https://youtubeanalytics.googleapis.com/v2/reports",
+            headers={"Authorization": "Bearer " + access},
+            params={"ids":"channel==MINE","startDate":start.isoformat(),"endDate":finish.isoformat(),
+                    "dimensions":dimensions,"metrics":metrics}))
+        fields = (dimensions + "," + metrics).split(",")
+        columns, rows = raw.get("columnHeaders"), raw.get("rows", [])
+        if (not isinstance(columns, list) or [_object(col).get("name") for col in columns] != fields
+                or not isinstance(rows, list) or len(rows) > 200
+                or any(not isinstance(row, list) or len(row) != len(fields) for row in rows)):
+            raise RuntimeError("Unexpected YouTube growth report shape")
+        return rows
+
+    def totals(start, finish):
+        values = {}
+        for kind, engaged, percentage in report_rows("creatorContentType",
+                "engagedViews,averageViewPercentage", start, finish):
+            if kind not in tracked:
+                continue
+            if kind in values:
+                raise RuntimeError("Duplicate format in YouTube growth report")
+            values[kind] = {
+                "engagedViews": engaged if type(engaged) is int and 0 <= engaged < 2**64 else None,
+                "averageViewPercentage": percentage if type(percentage) in (int, float)
+                        and 0 <= percentage <= 1e9 and isfinite(percentage) else None,
+            }
+        return values
+
+    previous, latest = totals(previous_start, previous_end), totals(recent_start, end)
+    coverage = {kind:set() for kind in tracked}
+    for stamp, kind, count in report_rows("day,creatorContentType", "engagedViews", previous_start, end):
+        if kind not in tracked:
+            continue
+        if not isinstance(stamp, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",stamp):
+            raise RuntimeError("Unexpected YouTube reporting date")
+        try:
+            day = datetime.fromisoformat(stamp).date()
+        except ValueError as exc:
+            raise RuntimeError("Unexpected YouTube reporting date") from exc
+        if not previous_start <= day <= end:
+            raise RuntimeError("Unexpected YouTube reporting date")
+        if day in coverage[kind]:
+            raise RuntimeError("Duplicate reporting date in YouTube growth report")
+        if type(count) is int and 0 <= count < 2**64:
+            coverage[kind].add(day)
+
+    def window(values, kind, start, finish):
+        return {"engagedViews":None,"averageViewPercentage":None,**values.get(kind, {}),
+                "reported_days":sum(start <= day <= finish for day in coverage[kind])}
+
+    formats = []
+    for kind in tracked:
+        before, after = window(previous,kind,previous_start,previous_end), window(latest,kind,recent_start,end)
+        ready = all(row["reported_days"] == 7 and row["engagedViews"] is not None
+                    and row["averageViewPercentage"] is not None for row in (before,after))
+        formats.append({"content_type":kind,"previous":before,"latest":after,"comparison_ready":ready})
+    return {"channel_id":remote,"time_zone":"America/Los_Angeles",
+            "previous":{"start_date":previous_start.isoformat(),"end_date":previous_end.isoformat()},
+            "recent":{"start_date":recent_start.isoformat(),"end_date":end.isoformat()},
+            "formats":formats}

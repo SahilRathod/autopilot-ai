@@ -29,10 +29,11 @@ const ts = require('typescript');
       .replace("import { OperationsShellComponent } from './operations-shell.component';",'class OperationsShellComponent {}')
       .replace("import { OperationsDashboardComponent } from './operations-dashboard.component';",'class OperationsDashboardComponent {}')
       .replace("import { YouTubeLibraryComponent } from './youtube-library.component';",'class YouTubeLibraryComponent {}')
+      .replace("import { SchedulerBoardComponent } from './scheduler-board.component';",'class SchedulerBoardComponent {}')
       .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
     const {AutopilotComponent}=await import(pathToFileURL(transpile(source,'component')));
     const {YouTubeApi}=await import(pathToFileURL(apiFile));
-    let pending,mode='data',remote='fixture',searchPending;
+    let pending,mode='data',remote='fixture',searchPending,growthPending;
     const searches=[];
     const status=()=>({connected:true,analytics_authorized:true,channel:{id:remote}});
     const api={
@@ -47,7 +48,11 @@ const ts = require('typescript');
         if(mode==='pending')return new Promise(resolve=>{pending=resolve;});
         if(mode==='error')throw new Error('Fixture provider unavailable');
         return {channel_id:mode==='wrong'?'other':remote,metrics:mode==='empty'?{}:{views:0}};
-      }
+      },
+      editorialGrowth:async()=>{
+        if(mode==='pending')return new Promise(resolve=>{growthPending=resolve;});
+        return {channel_id:mode==='wrong'?'other':remote,formats:[]};
+      },
     };
     injector=createEnvironmentInjector([
       {provide:Router,useValue:{events:new Subject()}},
@@ -85,6 +90,15 @@ const ts = require('typescript');
     searchPending({results:[{id:'abcdefghijk'}],days:30,order:'viewCount'});await tick();
     assert.equal(ui.discovery(),null);assert.equal(ui.searchedTopic(),'');
     assert.equal(ui.pendingAction(),null);
+    mode='data';ui.loadGrowth();await tick();
+    assert.equal(ui.growth().channel_id,'new-profile');
+    mode='wrong';ui.loadGrowth();await tick();
+    assert.equal(ui.growth(),null);assert.match(ui.error(),/No comparison/);
+    mode='pending';ui.loadGrowth();await tick();
+    assert.equal(ui.pendingAction(),'growth');
+    remote='fresh-profile';ui.changeChannel(12);await tick();
+    growthPending({channel_id:'new-profile',formats:[]});await tick();
+    assert.equal(ui.growth(),null);assert.equal(ui.link().channel.id,'fresh-profile');
     assert.equal(ui.videoLink('https://elsewhere.invalid'),null);
     console.log('PASS: Studio validates input, handles empty/error responses, and discards stale searches.');
     console.log('PASS: Reports controller handles true zero, empty data, wrong channel, provider failure and stale profile responses.');

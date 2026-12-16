@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const ts=require('typescript');
+const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../src/app/scheduler-board-state.ts'),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const mod={exports:{}};new Function('module','exports',js)(mod,mod.exports);
+const {scheduledUtc,schedulerClient}=mod.exports;
+process.env.TZ='Asia/Kolkata';
+assert.equal(scheduledUtc('2028-02-30T12:00',0),null);
+assert.equal(scheduledUtc('2028-02-29T12:00',Date.parse('2028-03-01')),null);
+assert.equal(scheduledUtc("2028-02-29T12:00",Date.parse("2028-02-28")),"2028-02-29T06:30:00Z");
+(async()=>{
+ const calls=[];
+ const api=schedulerClient(async (url,init)=>{calls.push([url,init.method,init.body]);return Response.json([]);});
+ await api.exports(2,9);await api.plans(2,9);await api.save(2,9,{job_id:3});await api.cancel(2,9,5);
+ assert.deepEqual(calls.map(x=>[x[0].split('/scheduler/')[1],x[1]]),[['eligible-exports','GET'],['plans','GET'],['plans','POST'],['plans/5/cancel','POST']]);
+ assert.ok(calls.every(x=>x[0].startsWith('/api/v1/workspaces/2/channels/9/')));
+ assert.equal(calls[3][2],'{}');
+ console.log('Scheduler fixture: UTC parsing, scope, plan and cancel only.');
+})().catch(e=>{console.error(e);process.exitCode=1});

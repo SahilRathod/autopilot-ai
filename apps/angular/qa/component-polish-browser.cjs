@@ -15,6 +15,11 @@ const files=path.resolve(process.argv[2]||'dist/ng-tailadmin/browser');
     if(u.pathname.endsWith('/workspaces'))return route.fulfill({json:fixtureWorkspace?[{id:1,name:'QA workspace'}]:[]});
     if(u.pathname.endsWith('/channels'))return route.fulfill({json:[{id:1,name:'Fixture gaming'}]});
     if(u.pathname.endsWith('/insights/report'))return route.fulfill({json:{channel_id:'fixture',start_date:'2026-11-16',end_date:'2026-12-13',fetched_at:'2026-12-15T00:00:00Z',metrics:{views:0,averageViewPercentage:37.5}}});
+    if(u.pathname.endsWith('/insights/editorial-growth'))return route.fulfill({json:{channel_id:'fixture',time_zone:'America/Los_Angeles',
+      previous:{start_date:'2026-11-30',end_date:'2026-12-06'},recent:{start_date:'2026-12-07',end_date:'2026-12-13'},
+      formats:[{content_type:'SHORTS',previous:{engagedViews:0,averageViewPercentage:null,reported_days:1},
+        latest:{engagedViews:12,averageViewPercentage:40.5,reported_days:7},comparison_ready:false}]}});
+    if(u.pathname.endsWith('/scheduler/plans')||u.pathname.endsWith('/scheduler/eligible-exports'))return route.fulfill({json:[]});
     return route.fulfill({json:{configured:true,windows_supported:true,connected:true,analytics_authorized:true,channel:{id:'fixture',title:'Fixture gaming'}}});
    }
    return route.fulfill({path:path.join(files,path.extname(u.pathname)?path.basename(u.pathname):'index.html')});
@@ -41,12 +46,17 @@ const files=path.resolve(process.argv[2]||'dist/ng-tailadmin/browser');
   await page.getByRole('region',{name:'YouTube Analytics metrics'}).waitFor();
   assert.ok(await page.getByRole('cell',{name:'0',exact:true}).isVisible());
   assert.ok(await page.getByRole('cell',{name:'37.5',exact:true}).isVisible());
+  await page.getByRole('button',{name:'Compare two weeks'}).click();
+  const comparison=page.getByRole('region',{name:'Weekly format comparison'});
+  await comparison.getByText('Incomplete data').waitFor();
+  assert.ok(await comparison.getByText('0 engaged views').isVisible());
+  assert.ok(await comparison.getByText('40.5% viewed').isVisible());
   for(const width of [320,390,768,1440]){
    await page.setViewportSize({width,height:844});
    assert.ok(await page.evaluate(w=>document.querySelector('mat-sidenav-content').scrollWidth<=w,width));
   }
   await page.goto('http://fixture.test/angular/scheduler');
-  await page.getByText('Planned · not active').waitFor();
+  await page.getByText('Local planning only').waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS: Channels hints and disabled/active states, native and Material control heights, Reports data and 320–1440 reflow, honest Scheduler.');
  }finally{await browser.close();}
