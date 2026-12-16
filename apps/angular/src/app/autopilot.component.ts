@@ -1,5 +1,8 @@
 import { LocalEditorComponent } from './local-editor.component';
 import { SchedulerBoardComponent } from './scheduler-board.component';
+import { ScriptDraftsComponent } from './script-drafts.component';
+import { StudioScriptBriefComponent } from './studio-script-brief.component';
+import { scriptId } from './studio-script-brief-state';
 import { CloudWorkspaceComponent } from './cloud-workspace.component';
 import { cloudDemo } from './demo-mode';
 import { DatePipe } from '@angular/common';
@@ -16,7 +19,7 @@ import { OperationsDashboardComponent } from './operations-dashboard.component';
 import { consentUrl, metric, reportLabels, type ChannelReport, type Discovery, type EditorialGrowth, type ReportMetric, type LinkStatus, type Profile, type Snapshot, YouTubeApi } from './youtube-api';
 
 @Component({
-  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,YouTubeLibraryComponent,MatProgressBarModule,OperationsShellComponent,OperationsDashboardComponent,LocalEditorComponent,SchedulerBoardComponent],
+  selector:'app-autopilot', standalone:true, imports:[DatePipe,FormsModule,RouterLink,RouterOutlet,CloudWorkspaceComponent,MatButtonModule,YouTubeLibraryComponent,MatProgressBarModule,OperationsShellComponent,OperationsDashboardComponent,LocalEditorComponent,SchedulerBoardComponent,ScriptDraftsComponent,StudioScriptBriefComponent],
   templateUrl:'./autopilot.component.html',
 })
 export class AutopilotComponent {
@@ -32,7 +35,8 @@ export class AutopilotComponent {
   readonly link=signal<LinkStatus|null>(null);
   readonly data=signal<Snapshot|null>(null);
   readonly discovery=signal<Discovery|null>(null);
-  readonly studioMode=signal<'local'|'references'>('local');
+  readonly studioMode=signal<'local'|'references'|'scripts'>('local');
+  readonly activeScript=signal<number|null>(null);
   readonly editorScope=computed(()=>{
     const workspace=this.workspace(),channel=this.channel();
     return workspace===null||channel===null ? [] : [{workspace,channel,key:workspace+':'+channel}];
@@ -75,7 +79,9 @@ export class AutopilotComponent {
       this.view.set(next);
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
-      this.studioMode.set(params.get('tab')==='research'?'references':'local');
+      const tab=params.get('tab');
+      this.studioMode.set(tab==='scripts'?'scripts':tab==='research'?'references':'local');
+      this.activeScript.set(scriptId(params.get('script')));
     });
     if(!cloudDemo)void this.reload();
   }
@@ -131,9 +137,16 @@ export class AutopilotComponent {
       this.message.set('YouTube data refreshed.');
     });
   }
-  setStudioMode(mode:'local'|'references'){
+  setStudioMode(mode:'local'|'references'|'scripts'){
     if(this.studioMode()===mode)return;
-    void this.router.navigate([],{relativeTo:this.route,queryParams:{tab:mode==='references'?'research':'edit'},queryParamsHandling:'merge'});
+    void this.router.navigate([],{relativeTo:this.route,queryParams:{tab:mode==='references'?'research':mode==='scripts'?'scripts':'edit'},queryParamsHandling:'merge'});
+  }
+  openScriptInEditor(id:number){
+    if(!Number.isSafeInteger(id)||id<1)return;
+    void this.router.navigate([],{relativeTo:this.route,queryParams:{tab:'edit',script:id},queryParamsHandling:'merge'});
+  }
+  clearScriptInEditor(){
+    void this.router.navigate([],{relativeTo:this.route,queryParams:{script:null},queryParamsHandling:'merge'});
   }
   searchReferences(){
     const w=this.workspace(),c=this.channel(),q=this.discoveryTopic.trim(),days=this.discoveryDays;

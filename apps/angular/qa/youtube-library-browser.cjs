@@ -31,7 +31,7 @@ const snapshot={fetched_at:'2026-12-17T00:00:00Z',channel:{id:'UC_a',title:'Exam
       if(k.endsWith('/insights'))return r.fulfill({json:snapshot});
       return r.fulfill({json:{configured:true,windows_supported:true,connected:k.endsWith('/1/youtube'),analytics_authorized:true,upload_authorized:false,manage_authorized:false,channel:k.endsWith('/1/youtube')?{id:'UC_a',title:'Example Gaming'}:null}});
     }
-    const rel=k.split('/').pop();
+    const rel=k.replace(/^\/angular\//,'');
     const f=path.join(files,rel?.includes('.')?rel:'index.html');
     return fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404});
   });

@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const source=fs.readFileSync('src/app/studio-script-brief-state.ts','utf8');
+const mod={exports:{}};
+new Function('module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod,mod.exports);
+const {scriptId,approvedBrief}=mod.exports;
+for(const x of [null,'','0','00','-1','123?x','1/2','9007199254740992','1.0','1e3'])assert.equal(scriptId(x),null);
+assert.equal(scriptId('17'),17);
+const sample={id:17,state:'ready_for_studio',title:'Approved fixture',hook:'Fixture hook',script:'Example narrative.',outline:['Shot A'],source:'offline_template'};
+assert.deepEqual(approvedBrief(sample,17),sample);
+for(const x of [null,[],{...sample,state:'draft'},{...sample,id:18},{...sample,script:7},{...sample,outline:[3]},{...sample,source:'fake'}])assert.equal(approvedBrief(x,17),null);
+console.log('PASS: only exact positive script IDs and reviewed drafts can open in Local editor.');

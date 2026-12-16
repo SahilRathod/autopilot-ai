@@ -26,7 +26,7 @@ const fixture={id:'UC_fixture',title:'Nightmare Gaming example',subscriber_count
       if(k.endsWith('/insights'))return r.fulfill({json:{fetched_at:'2026-12-16T18:30:00Z',channel:{id:fixture.id,title:fixture.title,subscribers:14,views:5000,public_videos:null},videos:[],more_uploads:false}});
       return r.fulfill({json:{configured:true,windows_supported:true,connected:k.endsWith('/1/youtube'),analytics_authorized:true,upload_authorized:false,manage_authorized:false,channel:k.endsWith('/1/youtube')?fixture:null}});
     }
-    const rel=k.split('/').pop();
+    const rel=k.replace(/^\/angular\//,'');
     const f=path.join(files,rel?.includes('.')?rel:'index.html');
     return fs.existsSync(f)?r.fulfill({path:f}):r.fulfill({status:404});
   });

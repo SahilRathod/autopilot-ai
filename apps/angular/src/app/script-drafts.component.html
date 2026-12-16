@@ -1,0 +1,151 @@
+<section class="draft-workspace" aria-label="Script drafts" [attr.aria-busy]="loading()||busy()">
+  <div class="draft-bar">
+    <details class="studio-card draft-history">
+      <summary>Saved drafts · {{drafts().length}}</summary>
+      @if(drafts().length){
+        <p class="draft-help">Showing the latest 20 saved drafts in this channel profile.</p>
+        <ul class="draft-list">
+          @for(draft of drafts();track draft.id){
+            <li><button matButton="outlined" type="button" [attr.aria-label]="'Open draft: '+draft.title+(draft.state==='ready_for_studio'?' (reviewed)':' (draft)')"
+              [attr.aria-current]="current()?.id===draft.id?'true':null"
+              [disabled]="busy()||loading()" (click)="askOpen(draft)"><span>{{draft.title}}</span><small>{{draft.state==='ready_for_studio'?'Reviewed':'Draft'}}</small></button></li>
+          }
+        </ul>
+      }@else if(loading()){<p class="draft-help">Loading saved drafts…</p>}
+      @else{<p class="draft-help">No scripts saved in this profile yet.</p>}
+    </details>
+    <button matButton="outlined" type="button" (click)="askOpen('new')" [disabled]="busy()||loading()">New draft</button>
+  </div>
+  @if(discardTarget()){
+    <div class="draft-feedback" role="status">
+      <strong>Unsaved changes.</strong> Save this draft first or discard the edits before switching.
+      <div class="draft-actions">
+        <button matButton="outlined" type="button" (click)="discardTarget.set(null)">Keep editing</button>
+        <button matButton="outlined" type="button" (click)="discard()">Discard and switch</button>
+      </div>
+    </div>
+  }
+  @if(error()){
+    <div class="draft-feedback draft-error" role="alert">
+      <p>{{error()}}</p>
+      @if(conflict()){
+        <p>Your current text stays here. Copy it before reloading if you want to keep those edits.</p>
+        <button matButton="outlined" type="button" [disabled]="busy()" (click)="reloadDraft()">Reload saved copy and discard edits</button>
+      }@else if(!current()){
+        <button matButton="outlined" type="button" [disabled]="loading()||busy()" (click)="load()">Retry loading drafts</button>
+      }
+    </div>
+  }
+  @if(notice()){<p class="draft-feedback" role="status">{{notice()}}</p>}
+  @if(loading()){<mat-progress-bar mode="indeterminate" aria-label="Loading script drafts" />}
+  <section class="studio-card draft-editor" aria-labelledby="draft-editor-title">
+    <header class="draft-heading">
+      <div>
+        <div class="autopilot-kicker">Studio / Script drafts</div>
+        <h2 id="draft-editor-title">{{current()?.title || 'Start a script draft'}}</h2>
+        <p>Offline template. Write and review the final copy yourself.</p>
+      </div>
+      @if(current();as draft){
+        <span class="studio-chip" [class.green]="locked()">{{locked()?'Reviewed and locked':dirty()?'Unsaved changes':'Saved draft'}}</span>
+      }
+    </header>
+
+    @if(!current()){
+      <form class="draft-prepare draft-writing" (ngSubmit)="create()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Topic</mat-label>
+          <input matInput type="text" name="topic" maxlength="180" minlength="3" required placeholder="e.g. How I fixed my racing line"
+            [ngModel]="topic()" (ngModelChange)="topic.set($event)" [disabled]="busy()||loading()" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Format</mat-label>
+          <select matNativeControl name="format" [ngModel]="format()" (ngModelChange)="format.set($event)" [disabled]="busy()||loading()">
+            <option value="short">Short-form</option><option value="long">Long-form</option>
+          </select>
+        </mat-form-field>
+        <p class="draft-help">Enter a topic manually. This does not search YouTube, call an AI service, or use credits.</p>
+        <button matButton="filled" type="submit" [disabled]="busy()||loading()||topic().trim().length<3">{{busy()?'Creating…':'Create offline template'}}</button>
+      </form>
+    }@else{
+      <nav class="draft-steps" aria-label="Script draft stages">
+        @for(item of steps;track item.id;let idx=$index){
+          <button type="button" matButton="outlined" [attr.aria-current]="step()===item.id?'step':null"
+            [disabled]="busy()" (click)="go(item.id)">
+            <span>{{idx+1}} · {{item.name}}</span><small>{{item.subtitle}}</small>
+          </button>
+        }
+      </nav>
+      @switch(step()){
+        @case('prepare'){
+          <section class="draft-writing" aria-labelledby="script-prepare">
+            <h3 id="script-prepare" data-script-stage tabindex="-1">Prepare</h3>
+            <p class="draft-help">Topic: {{current()?.topic}} · {{current()?.format==='long'?'Long-form':'Short-form'}}</p>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Working title</mat-label>
+              <input matInput type="text" maxlength="100" required [readonly]="locked()" [disabled]="busy()"
+                [ngModel]="edits().title" (ngModelChange)="edit('title',$event)" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Opening hook</mat-label>
+              <textarea matInput rows="3" maxlength="1000" required [readonly]="locked()" [disabled]="busy()"
+                [ngModel]="edits().hook" (ngModelChange)="edit('hook',$event)"></textarea>
+            </mat-form-field>
+          </section>
+        }
+        @case('write'){
+          <section class="draft-writing" aria-labelledby="script-write">
+            <h3 id="script-write" data-script-stage tabindex="-1">Write</h3>
+            <p class="draft-help">Outline: one point per line, up to 12 points and 350 characters each.</p>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Outline</mat-label>
+              <textarea matInput rows="5" maxlength="4211" required [readonly]="locked()" [disabled]="busy()"
+                [ngModel]="edits().outlineText" (ngModelChange)="edit('outlineText',$event)"></textarea>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Script</mat-label>
+              <textarea matInput rows="12" maxlength="12000" required [readonly]="locked()" [disabled]="busy()"
+                [ngModel]="edits().script" (ngModelChange)="edit('script',$event)"></textarea>
+            </mat-form-field>
+          </section>
+        }
+        @case('review'){
+          <section class="draft-writing" aria-labelledby="script-review">
+            <h3 id="script-review" data-script-stage tabindex="-1">Review your script</h3>
+            <p class="draft-help">{{locked()?'This reviewed copy is locked. Start a new draft to make changes.':'Check the title, hook, outline and script. Marking it reviewed locks the saved copy. Nothing renders or uploads.'}}</p>
+            <dl class="draft-summary">
+              <div><dt>Working title</dt><dd>{{edits().title || 'Not entered'}}</dd></div>
+              <div><dt>Opening hook</dt><dd>{{edits().hook || 'Not entered'}}</dd></div>
+              <div><dt>Outline</dt><dd class="draft-copy">{{edits().outlineText || 'Not entered'}}</dd></div>
+              <div><dt>Script</dt><dd class="draft-copy">{{edits().script || 'Not entered'}}</dd></div>
+            </dl>
+            @if(!locked()&&missingRequired()){
+              <p class="draft-help">Replace every <code>[REQUIRED: …]</code> placeholder before reviewing.</p>
+            }
+          </section>
+        }
+      }
+      @if(!locked()&&!fields()){
+        <p class="draft-help">Complete all four fields within their limits: title 100, hook 1,000, script 12,000 characters, and 1–12 outline points.</p>
+      }
+      <footer class="draft-footer">
+        <p class="draft-help">
+          @if(locked()){Revision {{current()?.revision}} · reviewed copy}
+          @else if(dirty()){Save your changes before marking the script reviewed.}
+          @else{Revision {{current()?.revision}} · saved on this computer}
+        </p>
+        <div class="draft-actions">
+          @if(locked()){
+            <button matButton="filled" type="button" [disabled]="busy()" (click)="openLocal()">Open with local editor</button>
+          }@else{
+            <button matButton="outlined" type="button" [disabled]="!fields()||!dirty()||busy()||conflict()" (click)="save()">{{busy()?'Working…':'Save draft'}}</button>
+            @switch(step()){
+              @case('prepare'){<button matButton="filled" type="button" [disabled]="busy()" (click)="go('write')">Continue to write</button>}
+              @case('write'){<button matButton="filled" type="button" [disabled]="busy()" (click)="go('review')">Review script</button>}
+              @case('review'){<button matButton="filled" type="button" [disabled]="!fields()||dirty()||missingRequired()||busy()||conflict()" (click)="review()">Mark reviewed and lock</button>}
+            }
+          }
+        </div>
+      </footer>
+    }
+  </section>
+</section>

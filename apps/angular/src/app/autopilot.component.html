@@ -60,22 +60,34 @@
     }@else if(view()==='studio'){
       <div class="studio-heading"><div>
         <div class="autopilot-kicker">Creator workspace / Studio</div>
-        <h1>Studio</h1><p>Make a clip from footage you can use.</p>
+        <h1>Studio</h1><p>Search for references, write a script, or edit footage you can use.</p>
       </div><span class="studio-chip">Local editing</span></div>
       <div class="autopilot-actions mb-3" role="group" aria-label="Studio mode">
         <button type="button" [matButton]="studioMode()==='local' ? 'filled' : 'outlined'" [attr.aria-pressed]="studioMode()==='local'"
           aria-controls="studio-local-panel" (click)="setStudioMode('local')">Local editor</button>
         <button type="button" [matButton]="studioMode()==='references' ? 'filled' : 'outlined'" [attr.aria-pressed]="studioMode()==='references'"
           aria-controls="studio-references-panel" (click)="setStudioMode('references')">YouTube references</button>
+        <button type="button" [matButton]="studioMode()==='scripts' ? 'filled' : 'outlined'" [attr.aria-pressed]="studioMode()==='scripts'"
+          aria-controls="studio-scripts-panel" (click)="setStudioMode('scripts')">Script drafts</button>
       </div>
       <div id="studio-local-panel" [hidden]="studioMode()!=='local'">
         @for (scope of editorScope(); track scope.key) {
+          @if(studioMode()==='local' && activeScript();as id){
+            <app-studio-script-brief [workspace]="scope.workspace" [channel]="scope.channel" [script]="id" (close)="clearScriptInEditor()" />
+          }
           <app-local-editor [workspace]="scope.workspace" [channel]="scope.channel" [active]="studioMode()==='local'" />
         } @empty {
           <section class="studio-card" aria-label="Local editor setup">
             <h2>Local editor</h2><p>Select a channel profile to organize your footage. YouTube sign-in is not needed for local edits.</p>
             <a class="studio-button studio-button-quiet" routerLink="/channels">Open channel profiles</a>
           </section>
+        }
+      </div>
+      <div id="studio-scripts-panel" [hidden]="studioMode()!=='scripts'">
+        @for(scope of editorScope();track scope.key){
+          <app-script-drafts [workspace]="scope.workspace" [channel]="scope.channel" [active]="studioMode()==='scripts'" (openInEditor)="openScriptInEditor($event)" />
+        }@empty{
+          <section class="studio-card"><h2>Script drafts</h2><p>Select a local channel profile to keep your drafts organized. No YouTube connection is needed.</p><a matButton="outlined" routerLink="/channels">Open channel profiles</a></section>
         }
       </div>
       <section id="studio-references-panel" [hidden]="studioMode()!=='references'" class="studio-card" aria-label="YouTube reference search" [attr.aria-busy]="busy()">
@@ -182,6 +194,7 @@
               </table>
             </div>
             <p>Missing data isn’t zero. If a window is incomplete, wait for more data before drawing conclusions.</p>
+            <a matButton="outlined" routerLink="/studio" [queryParams]="{tab:'scripts'}">Open Script drafts</a>
           }
         </section>
       }

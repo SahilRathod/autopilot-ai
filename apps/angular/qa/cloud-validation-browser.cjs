@@ -12,7 +12,7 @@ const files = path.resolve(process.argv[2] || 'dist/cloud-preview');
       const url = new URL(route.request().url());
       if (url.hostname !== 'fixture.test') return route.abort();
       assert.ok(!url.pathname.startsWith('/api/'), 'demo must not call the live API');
-      const file = path.join(files, path.extname(url.pathname) ? path.basename(url.pathname) : 'index.html');
+      const file = path.join(files, path.extname(url.pathname) ? url.pathname.slice(1) : 'index.html');
       return route.fulfill({ path: file });
     });
     await page.goto('https://fixture.test/#/studio');

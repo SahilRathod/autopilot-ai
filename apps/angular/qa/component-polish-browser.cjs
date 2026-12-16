@@ -22,7 +22,7 @@ const files=path.resolve(process.argv[2]||'dist/ng-tailadmin/browser');
     if(u.pathname.endsWith('/scheduler/plans')||u.pathname.endsWith('/scheduler/eligible-exports'))return route.fulfill({json:[]});
     return route.fulfill({json:{configured:true,windows_supported:true,connected:true,analytics_authorized:true,channel:{id:'fixture',title:'Fixture gaming'}}});
    }
-   return route.fulfill({path:path.join(files,path.extname(u.pathname)?path.basename(u.pathname):'index.html')});
+   return route.fulfill({path:path.join(files,path.extname(u.pathname)?u.pathname.replace(/^\/angular\//,''):'index.html')});
   });
   await page.goto('http://fixture.test/angular/channels');
   const name=page.getByRole('textbox',{name:'Workspace name'});

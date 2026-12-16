@@ -22,6 +22,7 @@ const ts = require('typescript');
   let injector;
   try {
     const apiFile=transpile(read('youtube-api'),'api');
+    const scriptStateFile=transpile(read('studio-script-brief-state'),'script-state');
     const source=read('autopilot.component')
       .replace("import { CloudWorkspaceComponent } from './cloud-workspace.component';",'class CloudWorkspaceComponent {}')
       .replace("import { LocalEditorComponent } from './local-editor.component';",'class LocalEditorComponent {}')
@@ -30,6 +31,9 @@ const ts = require('typescript');
       .replace("import { OperationsDashboardComponent } from './operations-dashboard.component';",'class OperationsDashboardComponent {}')
       .replace("import { YouTubeLibraryComponent } from './youtube-library.component';",'class YouTubeLibraryComponent {}')
       .replace("import { SchedulerBoardComponent } from './scheduler-board.component';",'class SchedulerBoardComponent {}')
+      .replace("import { ScriptDraftsComponent } from './script-drafts.component';",'class ScriptDraftsComponent {}')
+      .replace("import { StudioScriptBriefComponent } from './studio-script-brief.component';",'class StudioScriptBriefComponent {}')
+      .replace("'./studio-script-brief-state'",JSON.stringify(pathToFileURL(scriptStateFile).href))
       .replace("'./youtube-api'",JSON.stringify(pathToFileURL(apiFile).href));
     const {AutopilotComponent}=await import(pathToFileURL(transpile(source,'component')));
     const {YouTubeApi}=await import(pathToFileURL(apiFile));

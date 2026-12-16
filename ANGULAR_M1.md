@@ -33,6 +33,8 @@ In **YouTube → Sync YouTube data**, the library shows up to 50 uploads from th
 
 Manual selections survive scene rescans. The renderer verifies the original source’s fingerprint and refuses changed footage. The selected channel profile scopes the local asset and export lists. The editor requires the same local preview; do not expose it on a network or copy local creator data into the hosted demo.
 
+**Studio → Script drafts** creates an offline template from a topic you enter. Prepare the title and hook, write the outline and script, then save and review the exact revision. A reviewed copy is locked and can be opened as a guide beside the local editor without changing footage or starting a render. This template workflow does not use a generative model or a paid API.
+
 ## Scheduler: local planning
 
 Open **Scheduler** after making a local MP4 and linking its intended YouTube channel. Review the ready export in Draft, enter a title and future local date/time, and confirm video and audio rights. The preview converts the displayed browser time to UTC, and the local plan records private visibility, the linked channel, and the export fingerprint. You can reopen or cancel the plan. **Nothing is queued or uploaded by a local plan**; Uploaded and Failed do not show fabricated events. This does not make any Google permission change or replace YouTube's copyright checks.
