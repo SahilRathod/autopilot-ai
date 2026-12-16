@@ -1,4 +1,4 @@
-<div class="library-layout" [class.with-inspector]="!narrow() && activeVideo()">
+<div class="library-layout" [class.with-inspector]="showInspector()">
   <section class="library-panel" aria-labelledby="recent-uploads" [attr.aria-busy]="busy()">
     <header class="panel-head">
       <div><h2 id="recent-uploads" tabindex="-1">Recent uploads</h2><p>Search and filter the latest 50 uploads available to this connection.</p></div>
@@ -47,8 +47,9 @@
               <th mat-header-cell *matHeaderCellDef scope="col">Details</th>
               <td mat-cell *matCellDef="let v">
                 <button matButton="outlined" type="button" [attr.aria-label]="'Details for '+v.title" [attr.data-video-details-id]="v.id" [attr.aria-haspopup]="narrow()?'dialog':null"
-                   [attr.aria-pressed]="narrow()?null:activeVideo()?.id===v.id" (click)="select(v)">
-                   {{!narrow() && activeVideo()?.id===v.id ? 'Selected' : 'Details'}}
+                   [attr.aria-controls]="showInspector()?'selected-video-panel':null"
+                   [attr.aria-current]="!narrow() && activeVideo()?.id===v.id ? 'true' : null" (click)="select(v)">
+                  Details
                 </button>
               </td>
             </ng-container>
@@ -63,13 +64,22 @@
       }@else{<p class="library-empty">YouTube returned no recent uploads for this channel.</p>}
     }@else{<p class="library-empty">{{busy()?'Checking the local connection…':connected()?'Sync YouTube data to see your recent uploads.':'Connect a YouTube channel to see recent uploads.'}}</p>}
   </section>
-  @if(!narrow()){
-    @if(activeVideo();as video){
-      <section class="library-panel inspector" aria-labelledby="selected-video">
-        <div class="panel-head"><h2 id="selected-video">Selected video</h2><button matButton="outlined" type="button" (click)="dismiss()">Close details</button></div>
+  @if(showInspector()){
+    <section class="library-panel inspector" id="selected-video-panel" aria-labelledby="selected-video">
+      <div class="panel-head"><h2 id="selected-video">Selected video</h2><button matButton="outlined" type="button" (click)="dismiss()">Close details</button></div>
+      <p class="sr-only" role="status" aria-atomic="true">
+        @if(activeVideo();as current){Showing details for {{current.title}}.}
+        @else if(hiddenByFilters()){The selected video is hidden by the current filters.}
+      </p>
+      @if(activeVideo();as video){
         <ng-container [ngTemplateOutlet]="videoDetails" [ngTemplateOutletContext]="{$implicit:video}" />
-      </section>
-    }
+      }@else{
+        <div class="inspector-empty">
+          <p><strong>{{hiddenByFilters()?'Selected video is hidden by the current filters.':'No video selected.'}}</strong></p>
+          <p>{{hiddenByFilters()?'Reset filters or choose another video.':'Choose Details in the table to inspect a video.'}}</p>
+        </div>
+      }
+    </section>
   }
 </div>
 

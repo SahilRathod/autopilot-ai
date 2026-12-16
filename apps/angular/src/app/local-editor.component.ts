@@ -31,11 +31,26 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
   readonly asset = signal<Asset | null>(null);
   readonly duration = computed(() => this.asset()?.duration_seconds ?? 0);
   readonly sourceVideo = viewChild<ElementRef<HTMLVideoElement>>('sourceVideo');
+  readonly filenameInput = viewChild<ElementRef<HTMLInputElement>>('filenameInput');
   readonly ready = signal(false);
+  readonly filenameError = signal('');
+  readonly sourceError = signal('');
+  readonly mediaListError = signal('');
+  readonly checkingExports = signal(true);
+  readonly savedVideoError = signal<number|null>(null);
   readonly inPoint = signal(0);
   readonly outPoint = signal(0);
   readonly playhead = signal(0);
   readonly seconds = computed(() => trimLength(this.inPoint(), this.outPoint(), this.duration()));
+  readonly rangeError = computed(() => {
+    if (!this.ready() || this.seconds() !== null) return '';
+    const start = this.inPoint(), end = this.outPoint();
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return 'Enter both points in seconds.';
+    if (start < 0) return 'The in point must be 0 or later.';
+    if (end > this.duration()) return 'The out point must be within the source duration.';
+    if (end <= start) return 'Move the out point after the in point.';
+    return end - start < 0.1 ? 'Select at least 0.1 seconds.' : 'Select no more than 120 seconds.';
+  });
   readonly rightsConfirmed = signal(false);
   readonly busy = signal<'import'|'export'|'retry'|null>(null);
   readonly loading = signal(true);
@@ -71,21 +86,31 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
 
   async loadMedia() {
     this.loading.set(true);
-    this.error.set('');
+    this.mediaListError.set('');
     try { this.assets.set(await this.request<Asset[]>('/assets')); }
-    catch (error) { this.report(error); }
-    finally { if (!this.life.signal.aborted) this.loading.set(false); }
+    catch (error) {
+      if (!this.life.signal.aborted) this.mediaListError.set(this.errorMessage(error));
+    } finally {
+      if (!this.life.signal.aborted) this.loading.set(false);
+    }
+  }
+
+  changeFilename(value: string) {
+    this.filename = value;
+    this.filenameError.set('');
   }
 
   async importMedia() {
     if (this.busy()) return;
     const filename = this.filename.trim();
     if (!/^[^/\\:\x00-\x1f]+\.(mp4|webm)$/i.test(filename)) {
-      this.error.set('Enter an MP4 or WebM filename, not a folder path.');
+      this.filenameError.set('Enter an MP4 or WebM filename, not a folder path.');
+      this.filenameInput()?.nativeElement.focus();
       return;
     }
     this.busy.set('import');
     this.error.set('');
+    this.filenameError.set('');
     this.notice.set('');
     try {
       const asset = await this.request<Asset>('/import', { filename });
@@ -93,13 +118,17 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
       this.select(asset);
       this.filename = '';
       this.notice.set('Footage imported.');
-    } catch (error) { this.report(error); }
-    finally { if (!this.life.signal.aborted) this.busy.set(null); }
+    } catch (error) {
+      if (!this.life.signal.aborted) this.filenameError.set(this.errorMessage(error));
+    } finally {
+      if (!this.life.signal.aborted) this.busy.set(null);
+    }
   }
 
   select(asset: Asset) {
     if (asset.id === this.asset()?.id) return;
     this.ready.set(false);
+    this.sourceError.set('');
     this.stopPreview = null;
     this.error.set('');
     this.notice.set('');
@@ -111,12 +140,13 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
   }
 
   loaded(video: HTMLVideoElement) {
-    if (video.videoWidth > 0 && Number.isFinite(video.duration)) this.ready.set(true);
+    if (video.videoWidth > 0 && Number.isFinite(video.duration) && video.duration > 0) this.ready.set(true);
+    else this.failed();
   }
 
   failed() {
     this.ready.set(false);
-    this.error.set('This source could not be previewed. Confirm the file still exists or try another browser-compatible MP4 or WebM.');
+    this.sourceError.set('This source could not be previewed. Confirm the file still exists or try another browser-compatible MP4 or WebM.');
   }
 
   tick(video: HTMLVideoElement) {
@@ -146,10 +176,11 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
   async preview() {
     const video = this.sourceVideo()?.nativeElement;
     if (!video || !this.ready() || this.seconds() === null) return;
+    this.sourceError.set('');
     this.seek(this.inPoint());
     this.stopPreview = this.outPoint();
     try { await video.play(); }
-    catch { this.stopPreview = null; this.error.set('The browser could not play this range.'); }
+    catch { this.stopPreview = null; this.sourceError.set('The browser could not play this range. Try the source player.'); }
   }
 
   async export() {
@@ -193,6 +224,7 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
   async loadTasks() {
     if (this.polling) return;
     this.polling = true;
+    if (!this.tasks().length) this.checkingExports.set(true);
     window.clearTimeout(this.pollTimer);
     // Do not overwrite a task submitted or retried while this request was in flight.
     const revision = this.taskChanges;
@@ -207,8 +239,14 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
       }
     } finally {
       this.polling = false;
+      if (!this.life.signal.aborted) this.checkingExports.set(false);
       this.schedulePoll();
     }
+  }
+
+  toggleExportPreview(job: number) {
+    this.savedVideoError.set(null);
+    this.openJob.set(this.openJob() === job ? null : job);
   }
 
   exportUrl(job: number): string { return this.base() + '/exports/' + job + '/preview'; }
@@ -222,7 +260,11 @@ export class LocalEditorComponent implements OnInit, OnDestroy {
   }
 
   private report(error: unknown) {
-    if (!this.life.signal.aborted) this.error.set(error instanceof Error ? error.message : 'Local editor request failed.');
+    if (!this.life.signal.aborted) this.error.set(this.errorMessage(error));
+  }
+
+  private errorMessage(error: unknown) {
+    return error instanceof Error ? error.message : 'Local editor request failed.';
   }
 
   private async request<T>(path: string, body?: object): Promise<T> {

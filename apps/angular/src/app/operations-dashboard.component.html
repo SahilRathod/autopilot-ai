@@ -32,15 +32,12 @@
       <dl class="ops-metrics">
         @for(item of metrics();track item.label){
           <div class="ops-metric">
-            <span class="ops-icon" [class]="'ops-icon '+item.tint"><app-operations-icon [name]="item.icon"/></span>
-            <div class="ops-metric-text">
-              <dt>{{item.label}}</dt>
-              @if(item.value==='—'){
-                <dd class="ops-missing">Not provided</dd>
-              }@else{
-                <dd>{{item.value}}</dd>
-              }
-            </div>
+            <dt><span class="ops-icon" [class]="'ops-icon '+item.tint" aria-hidden="true"><app-operations-icon [name]="item.icon"/></span>{{item.label}}</dt>
+            @if(item.value==='—'){
+              <dd class="ops-missing">Not provided</dd>
+            }@else{
+              <dd>{{item.value}}</dd>
+            }
           </div>
         }
       </dl>
@@ -85,7 +82,7 @@
         </dl>
         <a matButton class="ops-settings" routerLink="/youtube">Connection settings</a>
       }@else{
-        <p class="ops-connection-empty">{{busy()?'Checking the selected profile…':selected()?'Connect a YouTube channel to see live totals and Analytics.':'Set up a local profile before linking YouTube.'}}</p>
+        <p>{{busy()?'Checking the selected profile…':selected()?'Connect a YouTube channel to see live totals and Analytics.':'Set up a local profile before linking YouTube.'}}</p>
       }
     </mat-card>
   </div>

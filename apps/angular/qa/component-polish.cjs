@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const css=fs.readFileSync('./src/admin-studio.css','utf8');
+const scss=fs.readFileSync('./src/autopilot-material.scss','utf8');
+const channel=fs.readFileSync('./src/app/autopilot.component.html','utf8');
+const base=css.match(/--studio-control-border:(#[\da-f]{6})/i);
+assert.ok(base,'Shared interactive outline token required');
+const linear=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
+const lum=x=>x.slice(1).match(/../g).map(pair=>linear(parseInt(pair,16)/255)).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+assert.ok((1.05/(lum(base[1])+.05))>=3,'Control boundary should reach 3:1 on white');
+assert.match(css,/--studio-control-size:44px/);
+assert.match(scss,/outlined-outline-color:\s*var\(--studio-control-border\)/);
+assert.match(scss,/filled-container-height:\s*var\(--studio-control-size\)/);
+assert.match(scss,/\.ops-context-dialog[^{}]*:focus-visible/);
+assert.match(channel,/aria-describedby="studio-topic-hint"/);
+assert.match(channel,/aria-describedby="studio-workspace-hint"/);
+console.log('PASS: shared contrast and sizes, portal focus, and descriptive form hints.');

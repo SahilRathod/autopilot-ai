@@ -1,16 +1,16 @@
-<div class="studio-notice cloud-notice"><strong>Cloud demo</strong><span>Sample data only. Your drafts stay in this browser. Nothing goes to YouTube.</span></div>
+<div class="studio-demo-notice cloud-notice"><strong>Cloud demo</strong><span>Sample data only. Your drafts stay in this browser. Nothing goes to YouTube.</span></div>
 @switch(view()){
 @case('studio'){
 <div class="studio-heading"><div><div class="autopilot-kicker">Creator workspace / Studio</div><h1>Studio</h1><p>Work on a clip, write an outline, or use a YouTube reference to plan original content.</p></div><button class="studio-button studio-button-quiet" type="button" (click)="reset()">New draft</button></div>
 <div class="studio-grid">
 <section class="studio-card span8">
   <h2>Create a draft</h2>
-  <div class="autopilot-actions cloud-controls" aria-label="Creation method">
+  <div class="autopilot-actions cloud-controls" role="group" aria-label="Creation method">
   <button type="button" class="studio-button" [class.studio-button-quiet]="path()!=='manual'" [attr.aria-pressed]="path()==='manual'" (click)="path.set('manual')">Manual editor</button>
   <button type="button" class="studio-button" [class.studio-button-quiet]="path()!=='script'" [attr.aria-pressed]="path()==='script'" (click)="path.set('script')">Script outline</button>
   <button type="button" class="studio-button" [class.studio-button-quiet]="path()!=='reference'" [attr.aria-pressed]="path()==='reference'" (click)="path.set('reference')">YouTube references</button>
   </div>
-  <label class="studio-field">Draft title <input [ngModel]="active().title" (ngModelChange)="update({title:$event})" maxlength="120" placeholder="e.g. One corner, three racing lines"></label>
+  <label class="studio-field">Draft title <input [attr.aria-invalid]="fieldError('title') ? 'true' : null" [attr.aria-describedby]="fieldError('title') ? 'cloud-title-error' : null" [ngModel]="active().title" (ngModelChange)="update({title:$event})" maxlength="120" placeholder="e.g. One corner, three racing lines"></label>@if(fieldError('title');as error){<p class="cloud-field-error" [id]="'cloud-title-error'">{{error}}</p>}
   <label class="studio-field">Format<select [ngModel]="active().format" (ngModelChange)="update({format:$event})"><option>Short</option><option>Long-form</option></select></label>
   @switch(path()){
     @case('manual'){<app-demo-trimmer />}
@@ -36,22 +36,22 @@
     @let kind = asset==='footage'?'footage':'audio';
     <fieldset><legend>{{asset==='footage'?'Footage':'Audio'}}</legend>
       <label class="studio-field"><span>{{asset==='footage'?'Footage':'Audio'}} rights</span>
-        <select [ngModel]="active()[kind].basis" (ngModelChange)="editRights(kind,{basis:$event})">
+        <select [attr.aria-invalid]="fieldError(kind + '-basis') ? 'true' : null" [attr.aria-describedby]="fieldError(kind + '-basis') ? 'cloud-' + kind + '-basis-error' : null" [ngModel]="active()[kind].basis" (ngModelChange)="editRights(kind,{basis:$event})">
           <option value="">Choose rights</option><option value="owned">I own it</option><option value="licensed">I have permission</option><option value="generated">Generated with usage rights</option><option value="reference-only">Reference only</option>
           @if(kind==='audio'){<option value="none">No audio in this draft</option>}
         </select>
-      </label>
+      </label>@if(fieldError(kind + '-basis');as error){<p class="cloud-field-error" [id]="'cloud-' + kind + '-basis-error'">{{error}}</p>}
       @if(['owned','licensed','generated'].includes(active()[kind].basis)){
-        <label class="studio-field">{{asset==='footage'?'Footage':'Audio'}} source<input maxlength="180" [ngModel]="active()[kind].source" (ngModelChange)="editRights(kind,{source:$event})" placeholder="Describe the source"></label>
+        <label class="studio-field">{{asset==='footage'?'Footage':'Audio'}} source<input [attr.aria-invalid]="fieldError(kind + '-source') ? 'true' : null" [attr.aria-describedby]="fieldError(kind + '-source') ? 'cloud-' + kind + '-source-error' : null" maxlength="180" [ngModel]="active()[kind].source" (ngModelChange)="editRights(kind,{source:$event})" placeholder="Describe the source"></label>@if(fieldError(kind + '-source');as error){<p class="cloud-field-error" [id]="'cloud-' + kind + '-source-error'">{{error}}</p>}
         @if(active()[kind].basis==='licensed'){
-          <label class="studio-field">Permission or license<input maxlength="220" [ngModel]="active()[kind].evidence" (ngModelChange)="editRights(kind,{evidence:$event})" placeholder="e.g. License name and terms"></label>
+          <label class="studio-field">Permission or license<input [attr.aria-invalid]="fieldError(kind + '-evidence') ? 'true' : null" [attr.aria-describedby]="fieldError(kind + '-evidence') ? 'cloud-' + kind + '-evidence-error' : null" maxlength="220" [ngModel]="active()[kind].evidence" (ngModelChange)="editRights(kind,{evidence:$event})" placeholder="e.g. License name and terms"></label>@if(fieldError(kind + '-evidence');as error){<p class="cloud-field-error" [id]="'cloud-' + kind + '-evidence-error'">{{error}}</p>}
         }
         <label class="studio-field">Required credit, if any<input maxlength="180" [ngModel]="active()[kind].attribution" (ngModelChange)="editRights(kind,{attribution:$event})"></label>
       }
     </fieldset>
   }
   <div class="autopilot-actions cloud-controls"><button type="button" class="studio-button studio-button-quiet" (click)="check()">Check rights details</button></div>
-  <label class="studio-field">Plan date and time <input type="datetime-local" [ngModel]="active().scheduleAt" (ngModelChange)="update({scheduleAt:$event})"></label>
+  <label class="studio-field">Plan date and time <input [attr.aria-invalid]="fieldError('schedule') ? 'true' : null" [attr.aria-describedby]="fieldError('schedule') ? 'cloud-schedule-error' : null" type="datetime-local" [ngModel]="active().scheduleAt" (ngModelChange)="update({scheduleAt:$event})"></label>@if(fieldError('schedule');as error){<p class="cloud-field-error" [id]="'cloud-schedule-error'">{{error}}</p>}
   <p>Browser time zone: {{zone}}. Planning does not upload a video.</p>
   <div class="autopilot-actions cloud-controls"><button type="button" class="studio-button" (click)="plan()">Save to schedule</button><button type="button" class="studio-button studio-button-quiet" (click)="save()">Save draft only</button></div>
 </section>
@@ -122,5 +122,5 @@
 </div>
 }
 }
-@if(errors().length){<div class="autopilot-alert cloud-outcome" role="alert"><strong>Fix these details first</strong><ul>@for(error of errors();track error){<li>{{error}}</li>}</ul></div>}
+@if(errors().length){<div class="autopilot-alert cloud-outcome" role="alert" tabindex="-1"><strong>Fix these details first</strong><ul>@for(error of errors();track error){<li>{{error}}</li>}</ul></div>}
 @if (note()){<p class="studio-notice cloud-outcome" role="status">{{note()}} @if(view()==='studio'){<a routerLink="/scheduler" class="autopilot-text-link">View upload planner</a>}</p>}

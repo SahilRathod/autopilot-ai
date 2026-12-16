@@ -1,6 +1,6 @@
 import { CdkAccordionItem } from '@angular/cdk/accordion';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DemoTrimmerComponent } from './demo-trimmer.component';
@@ -26,10 +26,39 @@ function restore(): Draft[] {
 @Component({
   selector:'app-cloud-workspace', standalone:true,
   imports:[RouterLink,FormsModule,DatePipe,DecimalPipe,DemoTrimmerComponent,CdkAccordionItem],
-  templateUrl:'./cloud-workspace.component.html'
+  templateUrl:'./cloud-workspace.component.html',
+  styles:[`
+    .studio-demo-notice{padding:12px 14px;margin-block:0 16px;border:1px solid var(--studio-line);border-radius:8px;background:var(--studio-paper);color:var(--studio-muted)}
+    .studio-demo-notice strong{color:var(--studio-ink)}
+    :host p.cloud-field-error{margin:4px 0 10px;color:var(--studio-error,#8e2434);font-size:13px}
+    [aria-invalid="true"]{border-color:var(--studio-error,#8e2434)}
+  `]
 })
 export class CloudWorkspaceComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   view = input.required<string>();
+  private fieldFor(error: string): string | null {
+    if (error === 'Enter a working draft title.') return 'title';
+    if (error.startsWith('Enter a valid scheduled') || error.startsWith('The scheduled time')) return 'schedule';
+    const match = /^(Footage|Audio): (.+)$/.exec(error);
+    if (!match) return null;
+    const field = match[2].startsWith('enter the source') ? 'source' : match[2].startsWith('record the license') ? 'evidence' : 'basis';
+    return match[1].toLowerCase() + '-' + field;
+  }
+  fieldError(field: string): string | undefined {
+    return this.errors().find(error => this.fieldFor(error) === field);
+  }
+  private showErrors(errors: string[]): void {
+    this.errors.set(errors);
+    if (!errors.length) return;
+    afterNextRender(() => {
+      if (this.errors() !== errors) return;
+      const host = this.host.nativeElement;
+      (host.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        host.querySelector<HTMLElement>('.cloud-outcome[role="alert"]'))?.focus();
+    }, {injector:this.injector});
+  }
   drafts = signal<Draft[]>(restore());
   active = signal<Draft>(newDraft());
   note = signal('');
@@ -62,23 +91,23 @@ export class CloudWorkspaceComponent {
   reset() {this.open(newDraft());}
   private persist(d:Draft,message:string) {
     const rows=this.drafts(), existing=rows.find(x=>x.id===d.id);
-    if(!existing && rows.length>=100){this.errors.set(['This browser has reached the 100-draft preview limit.']);return;}
+    if(!existing && rows.length>=100){this.showErrors(['This browser has reached the 100-draft preview limit.']);return;}
     const next=existing?rows.map(x=>x.id===d.id?d:x):[d,...rows];
     try { localStorage.setItem(key,JSON.stringify(next)); }
-    catch { this.errors.set(['Could not save in this browser. Keep this tab open and check storage settings.']);return; }
+    catch { this.showErrors(['Could not save in this browser. Keep this tab open and check storage settings.']);return; }
     this.drafts.set(next);this.active.set(d);this.note.set(message);this.errors.set([]);
   }
   save() {
     const d=this.active();
-    if(!d.title.trim()){this.errors.set(['Enter a working draft title.']);return;}
+    if(!d.title.trim()){this.showErrors(['Enter a working draft title.']);return;}
     this.persist({...d, title:d.title.trim(),planned:null},d.planned?'Draft saved. Plan removed so your edits can be reviewed.':'Draft saved in this browser.');
   }
   check() {
-    const result=rightsPreflight(this.active());this.errors.set(result.errors);
+    const result=rightsPreflight(this.active());this.showErrors(result.errors);
     this.note.set(result.ready?'Rights details complete. This is not copyright clearance.':'');
   }
   plan() {
-    const result=schedulePreflight(this.active());this.errors.set(result.errors);this.note.set('');
+    const result=schedulePreflight(this.active());this.showErrors(result.errors);this.note.set('');
     if(result.ready&&result.scheduleIso)this.persist({...this.active(),planned:result.scheduleIso}, 'Plan saved. Nothing will upload to YouTube.');
   }
   unschedule(d:Draft){this.persist({...d,planned:null,scheduleAt:''},'Plan removed. The draft is still saved.');}

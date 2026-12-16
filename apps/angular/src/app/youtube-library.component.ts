@@ -35,9 +35,17 @@ export class YouTubeLibraryComponent implements OnDestroy {
     const snapshot=this.data();
     return snapshot ? filterUploads(snapshot.videos,this.filters(),snapshot.fetched_at) : [];
   });
-  readonly activeVideo=computed(()=>{
+  readonly selectedId=computed(()=>{
     const pick=this.picks();
-    return pick===undefined ? this.rows()[0]??null : this.rows().find(v=>v.id===pick)??null;
+    if(pick!==undefined)return pick;
+    const snapshot=this.data();
+    return snapshot ? filterUploads(snapshot.videos,defaultFilters,snapshot.fetched_at)[0]?.id??null : null;
+  });
+  readonly activeVideo=computed(()=>this.rows().find(video=>video.id===this.selectedId())??null);
+  readonly showInspector=computed(()=>!this.narrow() && !!this.data()?.videos.length && this.picks()!==null);
+  readonly hiddenByFilters=computed(()=>{
+    const selected=this.selectedId();
+    return !!selected && !this.activeVideo() && this.data()?.videos.some(video=>video.id===selected)===true;
   });
   readonly number=metric;
   readonly duration=formatDuration;
@@ -51,7 +59,7 @@ export class YouTubeLibraryComponent implements OnDestroy {
   ngOnDestroy(){this.detailRef?.close();}
 
   filter(key:keyof UploadFilters,value:string){this.filters.update(filters=>({...filters,[key]:value}));}
-  reset(){this.filters.set(defaultFilters);this.picks.set(undefined);}
+  reset(){this.filters.set(defaultFilters);}
   dismiss(){
     const id=this.activeVideo()?.id;
     const rowButton=Array.from(this.host.nativeElement.querySelectorAll<HTMLButtonElement>('button[data-video-details-id]'))

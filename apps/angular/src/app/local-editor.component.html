@@ -2,10 +2,13 @@
   <section class="studio-card editor-media" aria-labelledby="editor-media-title">
     <h2 id="editor-media-title">Local media</h2>
     <p class="hint" id="editor-import-hint">Copy an MP4 or WebM you can use into the app’s <code>media/raw</code> folder, then enter its filename. Your footage stays on this computer.</p>
-    <form (ngSubmit)="importMedia()">
+    <form (ngSubmit)="importMedia()" [attr.aria-busy]="busy()==='import'">
       <label class="studio-field">Filename
-        <input name="filename" [(ngModel)]="filename" maxlength="255" placeholder="gameplay.mp4" aria-describedby="editor-import-hint" [disabled]="!!busy()" required />
+        <input #filenameInput name="filename" [ngModel]="filename" (ngModelChange)="changeFilename($event)" maxlength="255" placeholder="gameplay.mp4"
+          [attr.aria-describedby]="filenameError() ? 'editor-import-hint editor-filename-error' : 'editor-import-hint'"
+          [attr.aria-invalid]="filenameError() ? 'true' : null" [disabled]="!!busy()" required />
       </label>
+      @if (filenameError()) { <p class="hint studio-field-error" id="editor-filename-error" role="alert">{{filenameError()}}</p> }
       <button matButton="outlined" type="submit" [disabled]="!!busy() || !filename.trim()">{{busy()==='import' ? 'Importing…' : 'Import a file'}}</button>
     </form>
     @if (loading()) { <p class="hint" role="status">Loading local media…</p> }
@@ -18,8 +21,9 @@
           </button></li>
         }
       </ul>
-    } @else { <p class="hint">No footage imported yet.</p> }
-    @if (!loading() && error() && !asset()) {
+    } @else if (!mediaListError()) { <p class="hint">No footage imported yet.</p> }
+    @if (!loading() && mediaListError()) {
+      <p class="hint studio-field-error" role="alert">{{mediaListError()}}</p>
       <button matButton="text" type="button" (click)="loadMedia()" [disabled]="!!busy()">Refresh media list</button>
     }
   </section>
@@ -28,6 +32,7 @@
     <header class="editor-title">
       <h2 id="editor-monitor-title">Source preview</h2>
       @if (asset(); as source) {<span class="studio-chip">{{source.width}}×{{source.height}}</span>}
+
     </header>
     <div class="monitor-screen">
       @for (source of (asset() ? [asset()!] : []); track source.id) {
@@ -43,41 +48,55 @@
     </div>
     <div class="monitor-tools">
       <button matButton="outlined" type="button" (click)="preview()" [disabled]="!ready() || seconds()===null">Play selection</button>
-      <span class="timecode">{{time(playhead())}} / {{time(duration())}}</span>
+      @if (ready()) {<span class="timecode">{{time(playhead())}} / {{time(duration())}}</span>}
+      @else if (asset() && !sourceError()) {<span class="hint" role="status">Loading source preview…</span>}
+      @if (sourceError()) {<p class="hint studio-field-error" role="alert">{{sourceError()}}</p>}
     </div>
   </section>
 
   <section class="studio-card editor-inspector" aria-labelledby="editor-trim-title">
     <h2 id="editor-trim-title">Trim details</h2>
-    <div class="bounds">
-      <label class="studio-field">In point (s)
-        <input type="number" min="0" [max]="duration()" step="any" [value]="inPoint()" [disabled]="!ready() || !!busy()" #inEntry
-          (input)="inPoint.set(inEntry.valueAsNumber)" aria-describedby="editor-trim-hint" />
-      </label>
-      <label class="studio-field">Out point (s)
-        <input type="number" min="0" [max]="duration()" step="any" [value]="outPoint()" [disabled]="!ready() || !!busy()" #outEntry
-          (input)="outPoint.set(outEntry.valueAsNumber)" aria-describedby="editor-trim-hint" />
+    <div class="trim-controls">
+      <div class="bounds">
+        <label class="studio-field">In point (s)
+          <input type="number" min="0" [max]="duration()" step="any" [value]="inPoint()" [disabled]="!ready() || !!busy()" #inEntry
+            (input)="inPoint.set(inEntry.valueAsNumber)" [attr.aria-describedby]="rangeError() ? 'editor-range-error' : 'editor-trim-hint'"
+            [attr.aria-invalid]="rangeError() ? 'true' : null" />
+        </label>
+        <label class="studio-field">Out point (s)
+          <input type="number" min="0" [max]="duration()" step="any" [value]="outPoint()" [disabled]="!ready() || !!busy()" #outEntry
+            (input)="outPoint.set(outEntry.valueAsNumber)" [attr.aria-describedby]="rangeError() ? 'editor-range-error' : 'editor-trim-hint'"
+            [attr.aria-invalid]="rangeError() ? 'true' : null" />
+        </label>
+      </div>
+      <label class="studio-field">MP4 format
+        <select name="format" [(ngModel)]="format" [disabled]="!!busy()">
+          <option value="short">Short · vertical (9:16)</option>
+          <option value="long">Landscape (16:9)</option>
+        </select>
       </label>
     </div>
-    <p class="hint" id="editor-trim-hint" [class.invalid]="ready() && seconds()===null">Choose a range of 0.1 to 120 seconds within the source.</p>
-    <label class="studio-field">MP4 format
-      <select name="format" [(ngModel)]="format" [disabled]="!!busy()">
-        <option value="short">Short · vertical (9:16)</option>
-        <option value="long">Landscape (16:9)</option>
-      </select>
-    </label>
+    @if (rangeError()) {
+      <p class="hint studio-field-error" id="editor-range-error" role="status">{{rangeError()}}</p>
+    } @else {
+      <p class="hint" id="editor-trim-hint">Choose a range of 0.1 to 120 seconds within the source.</p>
+    }
     <fieldset aria-describedby="editor-rights-hint">
       <legend>Usage rights</legend>
       <label class="rights-check"><input #rights type="checkbox" [checked]="rightsConfirmed()"
         (change)="rightsConfirmed.set(rights.checked)" [disabled]="!ready() || !!busy()" /> I own or have permission to use this footage.</label>
       <p class="hint" id="editor-rights-hint">Exports are muted. This is your rights declaration, not an automated copyright check.</p>
     </fieldset>
-    <button matButton="filled" class="render-button" type="button" [disabled]="!canExport()" (click)="export()">
+    @if (ready() && !rangeError() && !rightsConfirmed()) {
+      <p class="hint" id="editor-render-hint">Confirm footage rights before rendering.</p>
+    }
+    <button matButton="filled" class="render-button" type="button" [disabled]="!canExport()" (click)="export()"
+      [attr.aria-describedby]="ready() && !rangeError() && !rightsConfirmed() ? 'editor-render-hint' : null">
       {{busy()==='export' ? 'Submitting…' : 'Render local MP4'}}
     </button>
   </section>
 </div>
-@if (error()) {<p class="editor-error" role="alert">{{error()}}</p>}
+@if (error()) {<p class="studio-error" role="alert">{{error()}}</p>}
 @if (notice()) {<p class="studio-notice" role="status">{{notice()}}</p>}
 
 <section class="studio-card timeline" aria-labelledby="editor-timeline-title">
@@ -115,7 +134,8 @@
     <div><h2 id="editor-exports-title">Saved exports</h2><p class="hint">Reopen a local MP4. Nothing is sent to YouTube.</p></div>
     <button matButton="outlined" type="button" (click)="loadTasks()">Refresh status</button>
   </header>
-  @if (exportsError()) { <p class="editor-error" role="alert">{{exportsError()}}</p> }
+  @if (exportsError()) { <p class="studio-error" role="alert">{{exportsError()}}</p> }
+  @else if (checkingExports()) { <p class="hint" role="status">Loading saved exports…</p> }
   @else if (!tasks().length) { <p class="hint" role="status">No exports to show.</p> }
   @else {
     <ul class="export-list" aria-live="polite">
@@ -126,7 +146,7 @@
             <span class="studio-chip">{{ task.state === 'pending' ? 'Queued' : task.state === 'running' ? 'Rendering' : task.state === 'ready' ? 'Ready' : task.state === 'failed' ? 'Failed' : task.state === 'interrupted' ? 'Interrupted' : 'Status unavailable' }}</span>
             @if (task.state === 'ready') {
               <button matButton="outlined" type="button" [attr.aria-expanded]="openJob()===task.job_id"
-                (click)="openJob.set(openJob()===task.job_id ? null : task.job_id)">{{openJob()===task.job_id ? 'Close preview' : 'Reopen MP4'}}</button>
+                (click)="toggleExportPreview(task.job_id)">{{openJob()===task.job_id ? 'Close preview' : 'Reopen MP4'}}</button>
               <a matButton="text" [href]="exportUrl(task.job_id)" [download]="'clip-' + task.job_id + '.mp4'">Save MP4</a>
             } @else if (task.state === 'failed' || task.state === 'interrupted') {
               <button matButton="outlined" type="button" [disabled]="!!busy()" (click)="retry(task)">Retry export</button>
@@ -136,7 +156,10 @@
             <p class="hint">{{task.error}}</p>
           }
           @if (openJob()===task.job_id && task.state === 'ready' && active()) {
-            <video class="saved-video" controls playsinline preload="metadata" [src]="exportUrl(task.job_id)" aria-label="Saved MP4 preview"></video>
+            <video class="saved-video" controls playsinline preload="metadata" [src]="exportUrl(task.job_id)" aria-label="Saved MP4 preview" (error)="savedVideoError.set(task.job_id)"></video>
+            @if (savedVideoError() === task.job_id) {
+              <p class="hint studio-field-error" role="alert">This browser could not play the MP4. Use Save MP4 to try a local player.</p>
+            }
           }
         </li>
       }

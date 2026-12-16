@@ -6,7 +6,15 @@
   @include mat.button-overrides((
     filled-container-color: var(--studio-action),
     filled-label-text-color: white,
-    filled-container-shape: 8px,
+    filled-container-shape: var(--studio-control-radius),
+    filled-container-height: var(--studio-control-size),
+    outlined-container-shape: var(--studio-control-radius),
+    outlined-container-height: var(--studio-control-size),
+    outlined-outline-color: var(--studio-control-border),
+    outlined-label-text-color: var(--studio-action),
+    outlined-label-text-weight: 600,
+    text-container-height: var(--studio-control-size),
+    text-label-text-color: var(--studio-action),
     filled-horizontal-padding: 16px,
     filled-label-text-size: 14px,
     filled-label-text-weight: 600,
@@ -18,26 +26,16 @@
     track-height: 4px,
   ));
 
-  .ops-toolbar, app-operations-dashboard, .yt-page, .mobile-inspector {
-    @include mat.button-overrides((
-      outlined-container-shape: 8px,
-      outlined-outline-color: var(--studio-field),
-      outlined-label-text-color: var(--studio-action),
-      outlined-label-text-weight: 600,
-      text-label-text-color: var(--studio-action),
-    ));
-    @include mat.divider-overrides((color: var(--studio-line)));
-  }
-
-  .yt-page .filters {
-    @include mat.form-field-overrides((
-      container-height: 44px,
-      container-vertical-padding: 10px,
-      outlined-outline-color: var(--studio-field),
-      outlined-container-shape: 8px,
-    ));
-    .mat-mdc-input-element { min-height: 24px; padding: 0; }
-  }
+  @include mat.divider-overrides((color: var(--studio-line)));
+  @include mat.form-field-overrides((
+    container-height: var(--studio-control-size),
+    container-vertical-padding: 10px,
+    outlined-outline-color: var(--studio-control-border),
+    outlined-hover-outline-color: var(--studio-focus),
+    outlined-focus-outline-color: var(--studio-focus),
+    outlined-container-shape: var(--studio-control-radius),
+  ));
+  .yt-page .filters .mat-mdc-input-element { min-height: 24px; padding: 0; }
   app-operations-dashboard {
     .ops-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:var(--studio-lav);color:var(--studio-action)}
     .ops-icon.green{background:#e1f5eb;color:#155938}
@@ -94,7 +92,7 @@
 .yt-settings p { color:var(--studio-muted);font-size:13px;margin:4px 0 8px; }
 .youtube-video-dialog { @include mat.dialog-overrides((container-color: var(--studio-paper))); }
 .youtube-video-dialog .mat-mdc-dialog-content { color:var(--studio-ink); }
-.youtube-video-dialog :focus-visible { outline:2px solid var(--studio-action); outline-offset:2px; }
+.ops-context-dialog :focus-visible, .youtube-video-dialog :focus-visible { outline:2px solid var(--studio-focus); outline-offset:2px; }
 @media (max-width:740px) {
   .yt-connection { grid-template-columns:repeat(2,minmax(0,1fr));padding:12px; }
   .yt-identity,.yt-connection button { grid-column:1/-1; }

@@ -86,7 +86,7 @@
           <a class="studio-button" routerLink="/youtube">Open YouTube connection</a>
         }@else{
           <form (ngSubmit)="searchReferences()">
-            <label class="studio-field">Topic<input name="topic" [(ngModel)]="discoveryTopic" minlength="2" maxlength="100" required [disabled]="busy()" placeholder="e.g. Forza Horizon 5 rally builds"></label>
+            <div class="studio-field"><label for="studio-topic">Topic</label><input name="topic" id="studio-topic" [(ngModel)]="discoveryTopic" minlength="2" maxlength="100" required [disabled]="busy()" placeholder="e.g. Forza Horizon 5 rally builds" aria-describedby="studio-topic-hint"><small id="studio-topic-hint" class="studio-field-hint">Enter 2–100 characters. Try a game, mode, or moment.</small></div>
             <label class="studio-field">Published within<select name="days" [(ngModel)]="discoveryDays" [disabled]="busy()">
               <option [ngValue]="7">Past 7 days</option><option [ngValue]="30">Past 30 days</option>
             </select></label>
@@ -173,12 +173,12 @@
           <p>This saves a profile on this computer. It does not create a YouTube channel.</p>
           @if(!workspace()){
             <form (ngSubmit)="createWorkspace()">
-              <label class="studio-field">Workspace name<input name="name" [(ngModel)]="setupName" maxlength="100" required /></label>
+              <div class="studio-field"><label for="studio-workspace">Workspace name</label><input name="name" id="studio-workspace" [(ngModel)]="setupName" maxlength="100" required aria-describedby="studio-workspace-hint" /><small id="studio-workspace-hint" class="studio-field-hint">This name stays inside AutoPilot.</small></div>
               <button type="submit" class="studio-button" [disabled]="busy()||!setupName.trim()">Create workspace</button>
             </form>
           }@else{
             <form (ngSubmit)="createProfile()">
-              <label class="studio-field">Profile name<input name="profile" [(ngModel)]="profileName" maxlength="100" required /></label>
+              <div class="studio-field"><label for="studio-profile">Profile name</label><input name="profile" id="studio-profile" [(ngModel)]="profileName" maxlength="100" required aria-describedby="studio-profile-hint" /><small id="studio-profile-hint" class="studio-field-hint">Name this local profile. It won’t rename your YouTube channel.</small></div>
               <label class="studio-field">Content niche<input name="niche" [(ngModel)]="niche" maxlength="80" required /></label>
               <button type="submit" class="studio-button" [disabled]="busy()||!profileName.trim()||!niche.trim()">Add local profile</button>
             </form>
